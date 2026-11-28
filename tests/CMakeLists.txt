@@ -15,5 +15,5 @@ include(GoogleTest)
 
 add_executable(cozy_builder_tests
     core/camera_feel_test.cpp)
-target_link_libraries(cozy_builder_tests PRIVATE cozy_core cozy_warnings GTest::gtest_main)
+target_link_libraries(cozy_builder_tests PRIVATE cozy_core cozy_build_policy GTest::gtest_main)
 gtest_discover_tests(cozy_builder_tests)

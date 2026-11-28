@@ -38,6 +38,38 @@ TEST(CameraFeel, RejectsInvertedDistances) {
 TEST(CameraFeel, RejectsNonFinite) {
     CameraFeel feel = builder_camera_feel();
     feel.default_yaw_deg = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_EQ(error_of(feel), CameraFeelError::non_finite);
+    feel = builder_camera_feel();
+    feel.max_distance_m = std::numeric_limits<float>::infinity();
+    EXPECT_EQ(error_of(feel), CameraFeelError::non_finite);
+}
+
+TEST(CameraFeel, AcceptsInclusiveBoundaries) {
+    CameraFeel feel = builder_camera_feel();
+    feel.default_distance_m = feel.min_distance_m;
+    EXPECT_TRUE(validate(feel).has_value());
+    feel.default_distance_m = feel.max_distance_m;
+    EXPECT_TRUE(validate(feel).has_value());
+    feel = builder_camera_feel();
+    feel.default_pitch_deg = feel.pitch_near_deg;
+    EXPECT_TRUE(validate(feel).has_value());
+    feel.default_pitch_deg = feel.pitch_far_deg;
+    EXPECT_TRUE(validate(feel).has_value());
+    feel = builder_camera_feel();
+    feel.pitch_near_deg = feel.pitch_far_deg;
+    feel.default_pitch_deg = feel.pitch_far_deg;
+    EXPECT_TRUE(validate(feel).has_value());
+    feel = builder_camera_feel();
+    feel.yaw_step_deg = 180.0F;
+    EXPECT_TRUE(validate(feel).has_value());
+    feel.bounds_margin_m = 0.0F;
+    EXPECT_TRUE(validate(feel).has_value());
+}
+
+TEST(CameraFeel, RejectsEqualDistanceLimits) {
+    CameraFeel feel = builder_camera_feel();
+    feel.min_distance_m = feel.max_distance_m;
+    feel.default_distance_m = feel.max_distance_m;
     EXPECT_EQ(error_of(feel), CameraFeelError::distance_range);
 }
 
@@ -75,6 +107,8 @@ TEST(CameraFeel, RejectsBadYawStepAndMargin) {
     CameraFeel feel = builder_camera_feel();
     feel.yaw_step_deg = -45.0F;
     EXPECT_EQ(error_of(feel), CameraFeelError::yaw_step);
+    feel.yaw_step_deg = 180.5F;
+    EXPECT_EQ(error_of(feel), CameraFeelError::yaw_step);
     feel = builder_camera_feel();
     feel.bounds_margin_m = -1.0F;
     EXPECT_EQ(error_of(feel), CameraFeelError::bounds_margin);
@@ -82,10 +116,10 @@ TEST(CameraFeel, RejectsBadYawStepAndMargin) {
 
 TEST(CameraFeel, EveryErrorIsDescribed) {
     for (const auto error :
-         {CameraFeelError::distance_range, CameraFeelError::default_distance_out_of_range,
-          CameraFeelError::pitch_not_downward, CameraFeelError::pitch_order,
-          CameraFeelError::default_pitch_out_of_range, CameraFeelError::yaw_step,
-          CameraFeelError::bounds_margin}) {
+         {CameraFeelError::non_finite, CameraFeelError::distance_range,
+          CameraFeelError::default_distance_out_of_range, CameraFeelError::pitch_not_downward,
+          CameraFeelError::pitch_order, CameraFeelError::default_pitch_out_of_range,
+          CameraFeelError::yaw_step, CameraFeelError::bounds_margin}) {
         EXPECT_FALSE(describe(error).empty());
         EXPECT_NE(describe(error), "unknown camera feel error");
     }

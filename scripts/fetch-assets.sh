@@ -1,48 +1,86 @@
 #!/usr/bin/env bash
 # Downloads (or takes from --from DIR) each archive in scripts/assets.manifest,
-# verifies its SHA-256, extracts it under assets/third_party/<id>/ and records
-# source, licence and date in assets/third_party/LICENSES.md.
+# verifies its SHA-256, checks every member path, extracts it under
+# assets/third_party/<id>/ and records source, licence and date in
+# assets/third_party/LICENSES.md (one row per id).
 # Usage: scripts/fetch-assets.sh [--from DIR] [--check] [id...]
 #   --from DIR  look for <id>.zip in DIR before downloading
 #   --check     validate the manifest only (used by CI); fetches nothing
+# Named ids must exist and be fetched, or the script fails.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 manifest=scripts/assets.manifest
 out=assets/third_party
+licenses="$out/LICENSES.md"
 from=""
 check=0
 wanted=()
 while (( $# )); do
     case "$1" in
-        --from) from="$2"; shift 2 ;;
+        --from) from="${2:?--from needs a directory}"; shift 2 ;;
         --check) check=1; shift ;;
-        -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+        -*) echo "error: unknown option $1" >&2; exit 2 ;;
         *) wanted+=("$1"); shift ;;
     esac
 done
 
+err() { echo "error: $*" >&2; status=1; }
+
+safe_members() {
+    local archive="$1" name
+    while IFS= read -r name; do
+        if [[ -z "$name" || "$name" == /* || "$name" == *\\* || "$name" =~ (^|/)\.\.(/|$) ]]; then
+            echo "error: unsafe member path '$name' in $archive" >&2
+            return 1
+        fi
+    done < <(zipinfo -1 "$archive")
+    if zipinfo -l "$archive" | awk 'NR > 2 && $1 ~ /^l/ { found = 1 } END { exit !found }'; then
+        echo "error: $archive contains symlinks" >&2
+        return 1
+    fi
+}
+
+record_licence() {
+    local id="$1" row="$2" tmp
+    tmp=$(mktemp "$out/.licenses.XXXXXX")
+    if [[ -f "$licenses" ]]; then
+        grep -v -F "| $id |" "$licenses" > "$tmp" || true
+    else
+        printf '# Third-party assets\n\n| id | licence | source | sha256 | fetched |\n|---|---|---|---|---|\n' > "$tmp"
+    fi
+    printf '%s\n' "$row" >> "$tmp"
+    mv "$tmp" "$licenses"
+}
+
 status=0
 pending=0
 declare -A seen=()
+declare -A fetched=()
 while IFS=$'\t' read -r id licence sha url page; do
     [[ -z "$id" || "$id" == \#* ]] && continue
-    if [[ -z "$page" ]]; then
-        echo "error: $manifest: '$id' needs 5 tab-separated fields" >&2; status=1; continue
+    if [[ ! "$id" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]; then
+        err "$manifest: id '$id' must match ^[a-z0-9][a-z0-9-]*\$"; continue
     fi
-    [[ -n "${seen[$id]:-}" ]] && { echo "error: duplicate id $id" >&2; status=1; }
+    if [[ -z "$page" ]]; then
+        err "$manifest: '$id' needs 5 tab-separated fields"; continue
+    fi
+    [[ -n "${seen[$id]:-}" ]] && err "duplicate id $id"
     seen[$id]=1
-    [[ "$licence" == "CC0-1.0" ]] || { echo "error: $id: only CC0-1.0 assets are allowed" >&2; status=1; }
+    [[ "$licence" == "CC0-1.0" ]] || err "$id: only CC0-1.0 assets are allowed"
     if [[ "$sha" == "TBD" ]]; then
         pending=$((pending + 1))
         echo "pending: $id has no pinned SHA-256 yet ($page)"
         continue
     fi
-    [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "error: $id: bad sha256 '$sha'" >&2; status=1; continue; }
+    [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { err "$id: bad sha256 '$sha'"; continue; }
+    [[ "$url" == manual || "$url" == https://* ]] || { err "$id: url must be https:// or manual"; continue; }
     (( check )) && continue
     if (( ${#wanted[@]} )) && [[ ! " ${wanted[*]} " == *" $id "* ]]; then
         continue
     fi
 
+    mkdir -p "$out"
     archive=""
     if [[ -n "$from" && -f "$from/$id.zip" ]]; then
         archive="$from/$id.zip"
@@ -51,25 +89,29 @@ while IFS=$'\t' read -r id licence sha url page; do
         archive="$out/.downloads/$id.zip"
         curl --fail --location --proto '=https' --silent --show-error -o "$archive" "$url"
     else
-        echo "error: $id must be downloaded by hand from $page; pass --from DIR with $id.zip" >&2
-        status=1; continue
+        err "$id must be downloaded by hand from $page; pass --from DIR with $id.zip"; continue
     fi
     actual=$(sha256sum "$archive" | cut -d' ' -f1)
     if [[ "$actual" != "$sha" ]]; then
-        echo "error: $id: SHA-256 mismatch (expected $sha, got $actual)" >&2
-        status=1; continue
+        err "$id: SHA-256 mismatch (expected $sha, got $actual)"; continue
     fi
-    rm -rf "${out:?}/$id"
-    mkdir -p "$out/$id"
-    unzip -q "$archive" -d "$out/$id"
-    if [[ ! -f "$out/LICENSES.md" ]]; then
-        printf '# Third-party assets\n\n| id | licence | source | sha256 | fetched |\n|---|---|---|---|---|\n' \
-            > "$out/LICENSES.md"
+    safe_members "$archive" || { status=1; continue; }
+
+    staging=$(mktemp -d "$out/.staging.XXXXXX")
+    if ! unzip -q -o "$archive" -d "$staging"; then
+        rm -rf "$staging"
+        err "$id: extraction failed"; continue
     fi
-    printf '| %s | %s | %s | `%s` | %s |\n' "$id" "$licence" "$page" "$sha" "$(date -u +%F)" \
-        >> "$out/LICENSES.md"
+    rm -rf "${out:?}/${id:?}"
+    mv "$staging" "$out/$id"
+    record_licence "$id" "$(printf '| %s | %s | %s | `%s` | %s |' "$id" "$licence" "$page" "$sha" "$(date -u +%F)")"
+    fetched[$id]=1
     echo "fetched: $id"
 done < "$manifest"
+
+for id in "${wanted[@]}"; do
+    [[ -n "${fetched[$id]:-}" ]] || err "$id was requested but not fetched (unknown, pending or failed)"
+done
 
 echo "manifest: ${#seen[@]} entries, $pending pending a pinned checksum"
 exit "$status"

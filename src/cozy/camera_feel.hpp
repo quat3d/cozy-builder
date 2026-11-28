@@ -19,6 +19,7 @@ struct CameraFeel {
 };
 
 enum class CameraFeelError : std::uint8_t {
+    non_finite,
     distance_range,
     default_distance_out_of_range,
     pitch_not_downward,

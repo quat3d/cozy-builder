@@ -13,7 +13,7 @@ set(QUAT3D_SOURCE_DIR "$ENV{QUAT3D_SOURCE_DIR}" CACHE PATH
     "quat-3d checkout to add_subdirectory() instead of find_package (development only)")
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-include(CozyWarnings)
+include(CozyBuildPolicy)
 include(CozyEngine)
 
 add_subdirectory(src)

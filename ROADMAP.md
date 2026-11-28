@@ -28,7 +28,7 @@ G17.2 → R25.1 → R25.2/R25.3 → R24 → R23.3.
   [`docs/design.md`](docs/design.md) in G16.1.
 - [ ] **G16.1 Project skeleton.** Split in two so the seed can land before
   the SDK:
-  - [ ] **G16.1 seed** *(this PR; no engine dependency)*: vision README,
+  - [x] **G16.1 seed** *(PR #1; no engine dependency)*: vision README,
     CLAUDE.md, design moved here, this ROADMAP, STATUS, reading list; CMake
     skeleton with `find_package(quat3d CONFIG)` / `QUAT3D_SOURCE_DIR`
     fallback / `quat_add_game()` when defined; the engine-free `cozy_core`

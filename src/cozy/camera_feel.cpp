@@ -23,8 +23,10 @@ namespace {
 } // namespace
 
 std::expected<void, CameraFeelError> validate(const CameraFeel& feel) noexcept {
-    if (!finite_all(feel) || feel.min_distance_m <= 0.0F ||
-        feel.max_distance_m <= feel.min_distance_m) {
+    if (!finite_all(feel)) {
+        return std::unexpected(CameraFeelError::non_finite);
+    }
+    if (feel.min_distance_m <= 0.0F || feel.max_distance_m <= feel.min_distance_m) {
         return std::unexpected(CameraFeelError::distance_range);
     }
     if (feel.default_distance_m < feel.min_distance_m ||
@@ -53,8 +55,10 @@ std::expected<void, CameraFeelError> validate(const CameraFeel& feel) noexcept {
 
 std::string_view describe(CameraFeelError error) noexcept {
     switch (error) {
+    case CameraFeelError::non_finite:
+        return "every camera feel value must be finite";
     case CameraFeelError::distance_range:
-        return "distances must be finite with 0 < min_distance_m < max_distance_m";
+        return "distances must satisfy 0 < min_distance_m < max_distance_m";
     case CameraFeelError::default_distance_out_of_range:
         return "default_distance_m must lie within [min_distance_m, max_distance_m]";
     case CameraFeelError::pitch_not_downward:

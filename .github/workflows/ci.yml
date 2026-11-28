@@ -49,6 +49,8 @@ jobs:
             cc: gcc-13
             cxx: g++-13
             cmake_flags: ""
+          # libc++ is required, not a preference: Ubuntu 24.04's clang 18 with
+          # libstdc++ 13 has no std::expected. It is also the SDK's Linux stdlib.
           - name: clang-18-libc++
             cc: clang-18
             cxx: clang++-18

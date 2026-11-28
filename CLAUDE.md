@@ -32,8 +32,10 @@ installed SDK (ROADMAP P8 in quat-3d):
 - `docs/engine-ref/` holds read-only snapshots of engine documents. Refresh them from
   quat-3d; never edit them here.
 - Code that calls an SDK API not yet released goes through
-  [`src/cozy/engine_api.hpp`](src/cozy/engine_api.hpp), which names the engine item each
-  spelling depends on. When the item ships, fix the spelling there.
+  [`src/cozy/engine_api.hpp`](src/cozy/engine_api.hpp) (and `engine_player.hpp` for the
+  player entry point), which names the engine item each spelling depends on. That covers
+  member names, enumerators and signatures, not just type names: game code uses only the
+  aliases, game-side PODs and adapters there. When the item ships, fix the spelling there.
 - `scripts/check-source-rules.sh` enforces the include rules in CI.
 
 ## Game architecture

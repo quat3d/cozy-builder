@@ -12,8 +12,8 @@ _Updated 2026-11-28 (G16.1 seed)._
 - **The quat-3d SDK (P8) is not released.** `engine.lock` has no version, so
   CI skips the engine build. The engine-dependent code (`src/main.cpp`,
   `src/cozy/register.cpp`) is written against the design's API and has
-  never been compiled. Each assumed spelling is in
-  `src/cozy/engine_api.hpp`.
+  never been compiled. Each assumed spelling (types, members, enumerators,
+  signatures) is in `src/cozy/engine_api.hpp` or `src/cozy/engine_player.hpp`.
 - quat-3d `master` does not define `quat3d::` targets yet, so the
   `QUAT3D_SOURCE_DIR` mode cannot produce a usable engine either; CI does
   not try it.
