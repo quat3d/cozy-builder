@@ -1,34 +1,72 @@
 # Status
 
-_Updated 2026-11-28 (G16.1 seed)._
+_Updated 2026-11-28 (G16.1 runs and packages, phase A)._
 
 ## In flight
 
-- **G16.1 seed** (branch `seed/g16.1`): docs, rules, CMake skeleton, CI and
-  asset plan. Nothing engine-dependent has been compiled yet.
+- **G16.1 phase A** (branch `g16.1/sdk-v0.1.0`, PR #4): quat-3d SDK v0.1.0
+  pinned; the meadow boots on the SDK's `quat-player` and packages with
+  `quat-pack`; CI builds, tests, packages and smoke-tests on Linux, Windows
+  and macOS, and captures Linux screenshots.
 
-## Blockers
+## What runs (SDK v0.1.0)
 
-- **The quat-3d SDK (P8) is not released.** `engine.lock` has no version, so
-  CI skips the engine build. The engine-dependent code (`src/main.cpp`,
-  `src/cozy/register.cpp`) is written against the design's API and has
-  never been compiled. Each assumed spelling (types, members, enumerators,
-  signatures) is in `src/cozy/engine_api.hpp` or `src/cozy/engine_player.hpp`.
-- quat-3d `master` does not define `quat3d::` targets yet, so the
-  `QUAT3D_SOURCE_DIR` mode cannot produce a usable engine either; CI does
-  not try it.
-- G17.1 (`Registrar`, `quat_add_game`, `game.json` format 2) and G15.1
-  (`CameraRig`) are not merged.
+- `engine.lock` pins v0.1.0. `scripts/sdk-fetch.sh` downloads, verifies and
+  unpacks it; CI checks the pins against the release's asset digests
+  (`scripts/sdk-bump.sh --verify`).
+- `src/cozy/engine_api.hpp` is spelled against the installed v0.1.0 headers:
+  `CameraRig` / `CameraRigInput` / `RigBounds` (G15.1), `parse_action_map`
+  (G5.1), `load_game_project` (P4), the scene codec. `cozy_sdk` checks the
+  project's data through those parsers; the SDK tests run it.
+- The meadow (`assets/scenes/meadow.json`): a 512 m terrain tile, GPU grass,
+  mild weather, and a WorldClock (50° N, May, a 12-minute day with
+  `fixed_day`) driving the sun. The camera is the G15.1 rig with the owner's
+  numbers (−40° at 6 m to −65° at 180 m on log distance, about −54° at
+  40 m; bounds ±100 m plus a 20 m margin), driven by
+  `assets/input/actions.json`. `assets/scripts/cozy/mood.lua` scrubs the time
+  of day (`,` / `.`) and pauses the day cycle (`T`).
+- Verified locally on Linux (Mesa lavapipe under Xvfb): the player loads the
+  scene and the action map, generates the terrain and renders it;
+  `quat-pack` packages it and the SDK's smoke test passes on the package;
+  the screenshots at noon and dusk pass their checks, and night is dark (no
+  night sky until R22.2).
+
+## Blockers and engine asks
+
+- **G17.1 (game modules) is not in v0.1.0.** v0.1.0's `quat_add_game()`
+  builds an executable from the game's own `main()`, but the SDK installs no
+  runtime entry point that a native `main()` can call to open the window and
+  boot a scene (`load_scene` needs the renderer's GPU allocator, which is
+  not installed). So the native module (`register.cpp`), `main.cpp` and the
+  `cozy-builder` player wait for G17.1; CMake builds them only when the SDK
+  defines `quat_add_game_module()`. Phase A runs on `quat-player`.
+- **Engine ask: `WorldClock` public header.** v0.1.0 installs no
+  `engine/scene/world_clock.hpp`: the clock is reachable only through the
+  scene codec (`world_clock` JSON), Lua `time.*` and remote `time.*`. Native
+  game systems (lamps at dusk, design §5.9, reading the sun elevation) need
+  the component and the derived sky state in the stable header set.
+- **Engine ask: scene loading without a GPU.** Decoding a scene file into a
+  `Scene` for data checks or headless tests means re-implementing the file's
+  entity walk (`src/cozy/data_check.cpp`), because `load_scene` needs
+  `rhi::GpuAllocator`. A device-free `load_scene` (meshes unresolved) or a
+  public `decode_scene_entities` would remove that duplication.
+- R25.1 (SeasonState) is not in v0.1.0: the meadow has no seasons yet.
+- **Asset hosts.** `kenney.nl`, `quaternius.com` and `opengameart.org` are
+  outside this session's network allowlist: the Quaternius and Kenney kits
+  stay `TBD`, and the nature kit's seasonal inventory waits for its archive.
+  The Poly Haven textures are pinned.
 
 ## Open questions for the owner
 
-- `game.json` fields beyond `format` / `modules` / `mcp` / `engine` are not
-  documented in the engine snapshot; check them against P4's validator when
-  the SDK lands.
+- `game.json` is format 1 for v0.1.0 (`id` `io.github.tomerab1.cozy-builder`,
+  which names the package `cozy-builder`). Confirm the reverse-DNS id.
+- The night frame is near-black until R22.2 draws the night sky and G16.5
+  adds lamps; the screenshots check that it is dark rather than lit.
 
 ## Next
 
-1. When P8 ships: pin it in `engine.lock`, build the module in CI, fix the
-   spellings in `engine_api.hpp`.
-2. Fill the asset manifest with real URLs and SHA-256s, and record licences.
-3. The rest of G16.1 (meadow scene, input map, screenshots, packaging).
+1. Phase B on SDK v0.2.0 (G17.1, R25.1): bump with `scripts/sdk-bump.sh`,
+   build the native module and player, `game.json` format 2, SeasonState.
+2. Pin the Quaternius and Kenney kits from a session that can reach their
+   hosts; the nature kit's seasonal inventory.
+3. G16.2 walls, once G18 splines and R23 geometry are in a released SDK.

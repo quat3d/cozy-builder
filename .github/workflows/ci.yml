@@ -32,6 +32,10 @@ jobs:
         run: scripts/check-docs.sh
       - name: Asset manifest
         run: scripts/fetch-assets.sh --check
+      # Downloads every pinned asset and verifies its SHA-256 (pending
+      # entries are listed and skipped).
+      - name: Fetch pinned assets
+        run: scripts/fetch-assets.sh && cat assets/third_party/LICENSES.md
       # game.json is format 1 until the SDK has G17.1 (format 2, modules);
       # the SDK's own parser checks it fully in the sdk job's tests.
       - name: game.json

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Downloads (or takes from --from DIR) each archive in scripts/assets.manifest,
-# verifies its SHA-256, checks every member path, extracts it under
-# assets/third_party/<id>/ and records source, licence and date in
+# Downloads (or takes from --from DIR) each entry in scripts/assets.manifest,
+# verifies its SHA-256 and puts it under assets/third_party/<id>/: a .zip is
+# extracted after every member path is checked; any other file (a texture
+# map) is stored as is. Records source, licence and date in
 # assets/third_party/LICENSES.md (one row per id).
 # Usage: scripts/fetch-assets.sh [--from DIR] [--check] [id...]
 #   --from DIR  look for <id>.zip in DIR before downloading
@@ -82,12 +83,16 @@ while IFS=$'\t' read -r id licence sha url page; do
 
     mkdir -p "$out"
     archive=""
+    is_zip=1
+    if [[ "$url" == https://* && "$url" != *.zip ]]; then
+        is_zip=0
+    fi
     if [[ -n "$from" && -f "$from/$id.zip" ]]; then
         archive="$from/$id.zip"
     elif [[ "$url" == https://* ]]; then
         mkdir -p "$out/.downloads"
-        archive="$out/.downloads/$id.zip"
-        curl --fail --location --proto '=https' --silent --show-error -o "$archive" "$url"
+        archive="$out/.downloads/$id.download"
+        curl --fail --location --proto '=https' --retry 4 --silent --show-error -o "$archive" "$url"
     else
         err "$id must be downloaded by hand from $page; pass --from DIR with $id.zip"; continue
     fi
@@ -95,12 +100,20 @@ while IFS=$'\t' read -r id licence sha url page; do
     if [[ "$actual" != "$sha" ]]; then
         err "$id: SHA-256 mismatch (expected $sha, got $actual)"; continue
     fi
-    safe_members "$archive" || { status=1; continue; }
-
     staging=$(mktemp -d "$out/.staging.XXXXXX")
-    if ! unzip -q -o "$archive" -d "$staging"; then
-        rm -rf "$staging"
-        err "$id: extraction failed"; continue
+    if (( is_zip )); then
+        safe_members "$archive" || { rm -rf "$staging"; status=1; continue; }
+        if ! unzip -q -o "$archive" -d "$staging"; then
+            rm -rf "$staging"
+            err "$id: extraction failed"; continue
+        fi
+    else
+        name="${url##*/}"
+        if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            rm -rf "$staging"
+            err "$id: unsafe file name '$name'"; continue
+        fi
+        cp "$archive" "$staging/$name"
     fi
     rm -rf "${out:?}/${id:?}"
     mv "$staging" "$out/$id"
