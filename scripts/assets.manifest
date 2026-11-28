@@ -1,0 +1,7 @@
+# id	licence	sha256	url	page
+# One archive per line, tab-separated. sha256 is the archive's SHA-256 (64 hex
+# digits). url may be "manual" for archives that must be downloaded by hand
+# (pass them with --from DIR). Entries with sha256 TBD are refused until pinned.
+quaternius-medieval-village-megakit	CC0-1.0	TBD	manual	https://quaternius.com/packs/medievalvillagemegakit.html
+quaternius-stylized-nature-megakit	CC0-1.0	TBD	manual	https://quaternius.com/packs/stylizednaturemegakit.html
+kenney-fantasy-town-kit	CC0-1.0	TBD	manual	https://kenney.nl/assets/fantasy-town-kit
