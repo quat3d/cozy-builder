@@ -19,6 +19,8 @@ struct CameraFeel {
     float min_distance_m = 6.0F;
     float max_distance_m = 180.0F;
     float yaw_step_deg = 0.0F;
+    // Design §5.12: the rig's soft bounds are the meadow plus bounds_margin_m.
+    float meadow_half_extent_m = 100.0F;
     float bounds_margin_m = 20.0F;
 };
 
@@ -31,6 +33,7 @@ enum class CameraFeelError : std::uint8_t {
     default_pitch_out_of_range,
     yaw_step,
     bounds_margin,
+    meadow_extent,
 };
 
 [[nodiscard]] constexpr CameraFeel builder_camera_feel() noexcept {

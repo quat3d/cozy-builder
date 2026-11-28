@@ -6,9 +6,9 @@ namespace cozy {
 namespace {
 
 [[nodiscard]] bool finite_all(const CameraFeel& f) noexcept {
-    for (const float v :
-         {f.default_distance_m, f.default_pitch_deg, f.default_yaw_deg, f.pitch_near_deg,
-          f.pitch_far_deg, f.min_distance_m, f.max_distance_m, f.yaw_step_deg, f.bounds_margin_m}) {
+    for (const float v : {f.default_distance_m, f.default_pitch_deg, f.default_yaw_deg,
+                          f.pitch_near_deg, f.pitch_far_deg, f.min_distance_m, f.max_distance_m,
+                          f.yaw_step_deg, f.meadow_half_extent_m, f.bounds_margin_m}) {
         if (!std::isfinite(v)) {
             return false;
         }
@@ -50,6 +50,9 @@ std::expected<void, CameraFeelError> validate(const CameraFeel& feel) noexcept {
     if (feel.bounds_margin_m < 0.0F) {
         return std::unexpected(CameraFeelError::bounds_margin);
     }
+    if (feel.meadow_half_extent_m <= 0.0F) {
+        return std::unexpected(CameraFeelError::meadow_extent);
+    }
     return {};
 }
 
@@ -71,6 +74,8 @@ std::string_view describe(CameraFeelError error) noexcept {
         return "yaw_step_deg must be within [0, 180]; 0 means free yaw";
     case CameraFeelError::bounds_margin:
         return "bounds_margin_m must not be negative";
+    case CameraFeelError::meadow_extent:
+        return "meadow_half_extent_m must be positive";
     }
     return "unknown camera feel error";
 }

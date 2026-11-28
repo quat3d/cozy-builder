@@ -1,8 +1,9 @@
 #pragma once
 
-// Player entry point, kept apart so cozy_builder_module never sees it.
+// Player entry point (quat-3d G17.1, not in v0.1.0), kept apart so
+// cozy_builder_module never sees it.
 
-#include "cozy/engine_api.hpp"
+#include "cozy/engine_modules.hpp"
 
 #include <engine/game/player.hpp> // G17.1: player entry point, name not final
 

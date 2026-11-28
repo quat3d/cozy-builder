@@ -9,6 +9,7 @@ if(COZY_GTEST_SOURCE_DIR)
         add_library(GTest::gtest_main ALIAS gtest_main)
     endif()
 else()
+    # With the SDK's toolchain file this is the GoogleTest in <sdk>/deps.
     find_package(GTest REQUIRED)
 endif()
 include(GoogleTest)
@@ -16,4 +17,15 @@ include(GoogleTest)
 add_executable(cozy_builder_tests
     core/camera_feel_test.cpp)
 target_link_libraries(cozy_builder_tests PRIVATE cozy_core cozy_build_policy GTest::gtest_main)
-gtest_discover_tests(cozy_builder_tests)
+
+if(COZY_HAVE_ENGINE)
+    target_sources(cozy_builder_tests PRIVATE
+        sdk/meadow_project_test.cpp
+        sdk/rig_feel_test.cpp)
+    target_link_libraries(cozy_builder_tests PRIVATE cozy_sdk)
+    target_compile_definitions(cozy_builder_tests PRIVATE
+        COZY_PROJECT_DIR="${PROJECT_SOURCE_DIR}")
+    quat_copy_runtime_dlls(cozy_builder_tests)
+endif()
+
+gtest_discover_tests(cozy_builder_tests DISCOVERY_MODE PRE_TEST)

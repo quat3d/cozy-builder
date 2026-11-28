@@ -32,10 +32,15 @@ jobs:
         run: scripts/check-docs.sh
       - name: Asset manifest
         run: scripts/fetch-assets.sh --check
-      - name: game.json and engine.lock
-        run: |
-          jq -e '.format == 2 and (.modules | index("cozy_builder")) != null and (.engine | type) == "string"' game.json
-          echo "engine.lock version: '$(scripts/engine-lock.sh version)'"
+      # game.json is format 1 until the SDK has G17.1 (format 2, modules);
+      # the SDK's own parser checks it fully in the sdk job's tests.
+      - name: game.json
+        run: jq -e '.format == 1 and .start_scene == "assets/scenes/meadow.json"' game.json
+      # The pinned SHA-256s must be the release's published asset digests.
+      - name: engine.lock matches the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/sdk-bump.sh --verify
 
   core:
     name: engine-free build (${{ matrix.name }})
@@ -80,54 +85,132 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
   sdk:
-    name: game build against the pinned SDK
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    name: SDK build, package, smoke test (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux-x64
+            runner: ubuntu-24.04
+          - os: windows-x64
+            runner: windows-2022
+          - os: macos-arm64
+            runner: macos-15
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Read engine.lock
-        id: lock
-        run: |
-          version="$(scripts/engine-lock.sh version)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ -z "$version" ]]; then
-            echo "::notice title=Engine build skipped::engine.lock pins no quat-3d SDK yet (P8 is unreleased), and quat-3d master does not export quat3d:: targets, so the QUAT3D_SOURCE_DIR build is not feasible either. Only the engine-free targets were built."
-          fi
+
       - name: Download and verify the SDK
-        if: steps.lock.outputs.version != ''
-        env:
-          VERSION: ${{ steps.lock.outputs.version }}
         run: |
-          sha="$(scripts/engine-lock.sh sha256_linux_x64)"
-          [[ -n "$sha" ]] || { echo "::error::engine.lock has no sha256_linux_x64"; exit 1; }
-          archive="quat3d-sdk-${VERSION}-linux-x86_64.tar.gz"
-          curl --fail --location --proto '=https' --silent --show-error -o "$RUNNER_TEMP/$archive" \
-            "https://github.com/tomerab1/quat-3d/releases/download/v${VERSION}/${archive}"
-          echo "${sha}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
-          mkdir -p "$RUNNER_TEMP/sdk"
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/sdk" --strip-components=1
-      - name: Install toolchain
-        if: steps.lock.outputs.version != ''
+          sdk="$(scripts/sdk-fetch.sh ${{ matrix.os }} "$RUNNER_TEMP/quat3d-sdk")"
+          echo "SDK=$sdk" >> "$GITHUB_ENV"
+
+      # The SDK's toolchain family (docs/sdk.md in quat-3d): clang 18 +
+      # libc++ on Linux, MSVC v14x on Windows, Apple clang on macOS; Vulkan
+      # headers and loader from the system; lavapipe for headless runs.
+      - name: System packages (Linux)
+        if: runner.os == 'Linux'
         run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -name 'microsoft*' -delete
           sudo apt-get update -q
-          sudo apt-get install -y -q ninja-build clang-18 libc++-18-dev libc++abi-18-dev libgtest-dev
+          sudo apt-get install -y -q --no-install-recommends ninja-build clang-18 \
+            libc++-18-dev libc++abi-18-dev libvulkan-dev mesa-vulkan-drivers xvfb xauth patchelf
+      - name: Vulkan SDK + lavapipe (Windows)
+        if: runner.os == 'Windows'
+        uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
+        with:
+          vulkan_version: 1.4.321.1
+          install_runtime: true
+          install_lavapipe: true
+          cache: true
+          stripdown: true
+      - name: Vulkan runtime on PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "$env:VULKAN_SDK\runtime\x64" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "$env:VULKAN_SDK\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Homebrew packages (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja molten-vk vulkan-loader vulkan-headers vulkan-tools
+          echo "VULKAN_SDK=$(brew --prefix)" >> "$GITHUB_ENV"
+      - name: MSVC environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
       - name: Configure
-        if: steps.lock.outputs.version != ''
         env:
-          CC: clang-18
-          CXX: clang++-18
-        run: >-
-          cmake -S . -B build -G Ninja
-          -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdk"
-          -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/sdk/lib/cmake/quat3d/quat3d-toolchain.cmake"
-          -DCOZY_REQUIRE_ENGINE=ON
-          -DCOZY_WARNINGS_AS_ERRORS=ON
-          -DCOZY_GTEST_SOURCE_DIR=/usr/src/googletest
+          CC: ${{ runner.os == 'Linux' && 'clang-18' || '' }}
+          CXX: ${{ runner.os == 'Linux' && 'clang++-18' || '' }}
+        run: |
+          [ -n "$CC" ] || unset CC CXX
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$SDK/lib/cmake/quat3d/quat3d-toolchain.cmake" \
+            -DCOZY_REQUIRE_ENGINE=ON -DCOZY_WARNINGS_AS_ERRORS=ON
       - name: Build
-        if: steps.lock.outputs.version != ''
         run: cmake --build build
       - name: Test
-        if: steps.lock.outputs.version != ''
         run: ctest --test-dir build --output-on-failure
+
+      # The data-plus-Lua game on the SDK's player (G17.1's native player is
+      # not in v0.1.0), packaged by the SDK's quat-pack. CI packages with the
+      # commit as the build id.
+      - name: Package (quat-pack)
+        id: package
+        run: |
+          exe=""
+          [ "$RUNNER_OS" = Windows ] && exe=.exe
+          "$SDK/bin/quat-pack$exe" . --player "$SDK/bin/quat-player$exe" --out dist \
+            --build-id "dev.${GITHUB_SHA::7}" | tee pack.log
+          archive=$(sed -n 's/^\[pack\] package //p' pack.log | tail -n1)
+          [ -n "$archive" ] || { echo "::error::quat-pack wrote no package"; exit 1; }
+          echo "archive=dist/$(basename "$archive")" >> "$GITHUB_OUTPUT"
+
+      # The SDK's release smoke test: unpack under a non-ASCII path, launch
+      # headless for 30 frames, require the start scene, the action map and
+      # a screenshot.
+      - name: Smoke test the package
+        timeout-minutes: 20
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          bash "$SDK/share/quat3d/scripts/smoke-test-package.sh" "$ARCHIVE" \
+            "$RUNNER_TEMP/smoke dir ü 画" --exe cozy-builder \
+            --expect "[game] start scene loaded" --expect "[input] action map"
+
+      - name: Screenshots (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        run: scripts/screenshots.sh "$SDK/bin/quat-player" screenshots
+
+      - name: Upload screenshots
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots-linux
+          path: screenshots/
+          if-no-files-found: ignore
+      - name: Upload package
+        if: steps.package.outputs.archive != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: package-${{ matrix.os }}
+          path: ${{ steps.package.outputs.archive }}
+      - name: Upload smoke-test output on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smoke-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/smoke dir ü 画/smoke.log
+            ${{ runner.temp }}/smoke dir ü 画/smoke.ppm
+          if-no-files-found: ignore

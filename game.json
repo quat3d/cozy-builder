@@ -1,10 +1,9 @@
 {
-  "format": 2,
-  "id": "cozy-builder",
+  "format": 1,
   "name": "Cozy Builder",
+  "id": "io.github.tomerab1.cozy-builder",
   "version": "0.0.1",
-  "engine": ">=0.1,<0.2",
-  "modules": ["cozy_builder"],
-  "mcp": "mcp",
-  "start_scene": "assets/scenes/meadow.scene.json"
+  "start_scene": "assets/scenes/meadow.json",
+  "window": { "title": "Cozy Builder", "width": 1600, "height": 900 },
+  "content": ["assets/input"]
 }
