@@ -1,0 +1,29 @@
+# Build trees
+/build*/
+/out/
+/cmake-build-*/
+compile_commands.json
+CMakeUserPresets.json
+
+# Engine SDK unpacked locally or by CI
+/.sdk/
+/quat3d-sdk*/
+
+# Fetched third-party assets (see assets/README.md)
+/assets/third_party/*
+!/assets/third_party/.gitkeep
+
+# Cooked or packaged output
+/cooked/
+/dist/
+
+# Saves and user settings written while running
+/saves/
+/user/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+.cache/

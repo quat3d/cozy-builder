@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "cozy-builder",
+  "name": "Cozy Builder",
+  "version": "0.0.1",
+  "engine": ">=0.1,<0.2",
+  "modules": ["cozy_builder"],
+  "mcp": "mcp",
+  "start_scene": "assets/scenes/meadow.scene.json"
+}
