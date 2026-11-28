@@ -1,0 +1,131 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: format, docs, source rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install clang-format 18
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang-format-18
+      - name: Format
+        run: scripts/check-format.sh
+      - name: Source rules (SDK-only boundary, no exceptions, file sizes)
+        run: scripts/check-source-rules.sh
+      - name: Docs links
+        run: scripts/check-docs.sh
+      - name: Asset manifest
+        run: scripts/fetch-assets.sh --check
+      - name: game.json and engine.lock
+        run: |
+          jq -e '.format == 2 and (.modules | index("cozy_builder")) != null and (.engine | type) == "string"' game.json
+          echo "engine.lock version: '$(scripts/engine-lock.sh version)'"
+
+  core:
+    name: engine-free build (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gcc-13
+            cc: gcc-13
+            cxx: g++-13
+            cmake_flags: ""
+          - name: clang-18-libc++
+            cc: clang-18
+            cxx: clang++-18
+            cmake_flags: >-
+              -DCMAKE_CXX_FLAGS=-stdlib=libc++
+              -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++
+              -DCOZY_GTEST_SOURCE_DIR=/usr/src/googletest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build libgtest-dev
+          if [[ "${{ matrix.cc }}" == clang-* ]]; then
+            sudo apt-get install -y -q clang-18 libc++-18-dev libc++abi-18-dev
+          fi
+      - name: Configure
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: cmake -S . -B build -G Ninja -DCOZY_WARNINGS_AS_ERRORS=ON ${{ matrix.cmake_flags }}
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  sdk:
+    name: game build against the pinned SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Read engine.lock
+        id: lock
+        run: |
+          version="$(scripts/engine-lock.sh version)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ -z "$version" ]]; then
+            echo "::notice title=Engine build skipped::engine.lock pins no quat-3d SDK yet (P8 is unreleased), and quat-3d master does not export quat3d:: targets, so the QUAT3D_SOURCE_DIR build is not feasible either. Only the engine-free targets were built."
+          fi
+      - name: Download and verify the SDK
+        if: steps.lock.outputs.version != ''
+        env:
+          VERSION: ${{ steps.lock.outputs.version }}
+        run: |
+          sha="$(scripts/engine-lock.sh sha256_linux_x64)"
+          [[ -n "$sha" ]] || { echo "::error::engine.lock has no sha256_linux_x64"; exit 1; }
+          archive="quat3d-sdk-${VERSION}-linux-x86_64.tar.gz"
+          curl --fail --location --proto '=https' --silent --show-error -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/tomerab1/quat-3d/releases/download/v${VERSION}/${archive}"
+          echo "${sha}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/sdk"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/sdk" --strip-components=1
+      - name: Install toolchain
+        if: steps.lock.outputs.version != ''
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build clang-18 libc++-18-dev libc++abi-18-dev libgtest-dev
+      - name: Configure
+        if: steps.lock.outputs.version != ''
+        env:
+          CC: clang-18
+          CXX: clang++-18
+        run: >-
+          cmake -S . -B build -G Ninja
+          -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdk"
+          -DCMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/sdk/lib/cmake/quat3d/quat3d-toolchain.cmake"
+          -DCOZY_REQUIRE_ENGINE=ON
+          -DCOZY_WARNINGS_AS_ERRORS=ON
+          -DCOZY_GTEST_SOURCE_DIR=/usr/src/googletest
+      - name: Build
+        if: steps.lock.outputs.version != ''
+        run: cmake --build build
+      - name: Test
+        if: steps.lock.outputs.version != ''
+        run: ctest --test-dir build --output-on-failure
