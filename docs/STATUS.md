@@ -50,6 +50,13 @@ _Updated 2026-11-28 (G16.1 runs and packages, phase A)._
   entity walk (`src/cozy/data_check.cpp`), because `load_scene` needs
   `rhi::GpuAllocator`. A device-free `load_scene` (meshes unresolved) or a
   public `decode_scene_entities` would remove that duplication.
+- **Engine ask: complete Windows SDK `bin/`.** v0.1.0's Windows SDK ships
+  `GameNetworkingSockets.dll`, `ktx.dll` and `ktx_read.dll` in `bin/` without
+  what they import (`libcrypto-3-x64.dll`, `zstd.dll`, only in `deps/bin/`).
+  `quat-pack --player <sdk>/bin/quat-player.exe` copies the DLLs next to the
+  player, so its packages miss those two and the SDK's own smoke test
+  rejects them. CI stages the player with its full import closure
+  (`scripts/stage-player.sh`) until the SDK's `bin/` is complete.
 - R25.1 (SeasonState) is not in v0.1.0: the meadow has no seasons yet.
 - **Asset hosts.** `kenney.nl`, `quaternius.com` and `opengameart.org` are
   outside this session's network allowlist: the Quaternius and Kenney kits

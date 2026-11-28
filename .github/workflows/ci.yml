@@ -167,13 +167,19 @@ jobs:
 
       # The data-plus-Lua game on the SDK's player (G17.1's native player is
       # not in v0.1.0), packaged by the SDK's quat-pack. CI packages with the
-      # commit as the build id.
+      # commit as the build id. Windows stages the player with the DLLs the
+      # v0.1.0 SDK's bin/ lacks (scripts/stage-player.sh).
       - name: Package (quat-pack)
         id: package
         run: |
-          exe=""
-          [ "$RUNNER_OS" = Windows ] && exe=.exe
-          "$SDK/bin/quat-pack$exe" . --player "$SDK/bin/quat-player$exe" --out dist \
+          if [ "$RUNNER_OS" = Windows ]; then
+            pack="$SDK/bin/quat-pack.exe"
+            player="$(scripts/stage-player.sh "$SDK" "$RUNNER_TEMP/player")"
+          else
+            pack="$SDK/bin/quat-pack"
+            player="$SDK/bin/quat-player"
+          fi
+          "$pack" . --player "$player" --out dist \
             --build-id "dev.${GITHUB_SHA::7}" | tee pack.log
           archive=$(sed -n 's/^\[pack\] package //p' pack.log | tail -n1)
           [ -n "$archive" ] || { echo "::error::quat-pack wrote no package"; exit 1; }
