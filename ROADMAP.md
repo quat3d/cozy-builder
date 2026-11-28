@@ -37,14 +37,24 @@ G17.2 → R25.1 → R25.2/R25.3 → R24 → R23.3.
     `game.json` format 2; `engine.lock`; CI (format, docs, source rules,
     engine-free build, SDK build once pinned); CC0 asset plan and fetch
     script stub.
-  - [ ] **G16.1 runs and packages** *(after the SDK)*: pin the first SDK in
-    `engine.lock`; module registration compiles and boots; the fixed meadow
-    scene (terrain + grass + WorldClock + SeasonState); the camera rig with
-    the owner's numbers (resolve the pitch question in design §5.12) and
-    the `input/cozy.json` action map; Linux screenshots in CI; the SDK-bump
-    PR flow; real archive URLs, SHA-256s and licence records in the asset
-    manifest, and the seasonal inventory of the nature kit; `cozy-builder`
-    runs and packages through `quat-pack`.
+  - [ ] **G16.1 runs and packages** *(after the SDK)*, in two phases by
+    what each SDK release contains:
+    - [ ] **Phase A, SDK v0.1.0** (P8, G5.1, G15.1, P4, R22.1): pin v0.1.0
+      in `engine.lock` with the archives' SHA-256s; the SDK-bump flow
+      (`scripts/sdk-bump.sh`, `docs/sdk-bump.md`); `engine_api.hpp` spelled
+      against the installed headers, G17.1 spellings built only when the SDK
+      has them; the fixed meadow scene (terrain + grass + WorldClock) with
+      the builder camera rig at the owner's numbers and the action map at
+      `assets/input/actions.json` (G5.1's project-map path); `game.json`
+      format 1; the game runs on the SDK's `quat-player` (data + Lua) and
+      `quat-pack` packages it, smoke-tested on Linux, Windows and macOS;
+      Linux screenshots in CI; real URLs, SHA-256s and licence records in
+      the asset manifest where the hosts are reachable.
+    - [ ] **Phase B, SDK v0.2.0** (G17.1, R25.1, ...): the native
+      `cozy_builder_module` registration and the `cozy-builder` player via
+      `quat_add_game()`, `game.json` format 2; SeasonState in the meadow
+      scene; the Quaternius / Kenney kit pins and the seasonal inventory of
+      the nature kit.
 
   *Engine: P8 (SDK), G17.1 (game modules, `quat_add_game`, `game.json`
   format 2), G5.1 (action maps), G15.1 (camera rig), P4 #55 (packaging);
