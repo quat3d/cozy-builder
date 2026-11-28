@@ -8,7 +8,11 @@ namespace cozy {
 
 struct CameraFeel {
     float default_distance_m = 40.0F;
-    float default_pitch_deg = -60.0F;
+    // Owner's choice (2026-11-28, design §5.12): the default pitch is what
+    // G15.1's log-distance easing gives at the default distance, about
+    // -54 deg, so default_pitch_deg agrees with the rig instead of a pinned
+    // -60 deg. tests/core/camera_feel_test.cpp keeps the two in step.
+    float default_pitch_deg = -53.94F;
     float default_yaw_deg = 45.0F;
     float pitch_near_deg = -40.0F;
     float pitch_far_deg = -65.0F;

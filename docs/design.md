@@ -925,8 +925,9 @@ goes through G5 contexts. The UI consumes pointer input over widgets.
 
 The game ships a `CameraRig` and `CameraRigInput` with the owner's numbers:
 
-- pitch −60° at the default distance (40 m), easing from −40° (close) to
-  −65° (far);
+- pitch eased smoothly from −40° (close, 6 m) to −65° (far, 180 m),
+  linear in log distance, which gives about −54° at the default distance
+  (40 m);
 - free yaw on Q/E or a right-drag, with an optional 45° step setting;
 - pan on WASD or a middle-drag (grab the world), edge scroll in fullscreen;
 - zoom from 6 m to 180 m toward the cursor;
@@ -934,15 +935,14 @@ The game ships a `CameraRig` and `CameraRigInput` with the owner's numbers:
 
 Tilt-shift DoF (R20) focuses at the rig's focus distance when available.
 
-**Open (found in G16.1).** G15.1 eases pitch linearly in log distance
-between `pitch_near_deg` at `min_distance` and `pitch_far_deg` at
-`max_distance` (Part I §4.2). With the numbers above (−40° at 6 m, −65° at
-180 m), the pitch at 40 m is −40° − 25° · ln(40/6)/ln(180/6) ≈ −53.9°, not
-−60°. Hitting −60° at 40 m needs one of: `pitch_near_deg` ≈ −53.7°
-(keeping −65° far), a shaped easing curve in G15.1, or accepting ≈ −54° at
-the default distance. The owner decides; until then `src/cozy/camera_feel`
-keeps the numbers above as authored and does not claim −60° comes out of
-the easing.
+**Decided (owner, 2026-11-28).** Keep G15.1's smooth log-distance easing
+between −40° at 6 m and −65° at 180 m, so the default 40 m view sits at
+about −54° (−40° − 25° · ln(40/6)/ln(180/6) ≈ −53.9°), rather than bending
+the curve to pin −60°. The shallower angle shows more house fronts and
+depth; the far zoom still reads like a map. The owner compared both options
+on an interactive side-by-side of a sample village before choosing.
+`CameraFeel::default_pitch_deg` holds the eased value, and a test keeps it in
+step with the curve. It stays a tunable number for playtesting.
 
 ### 5.13 Undo / redo
 

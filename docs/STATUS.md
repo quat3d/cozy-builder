@@ -22,8 +22,6 @@ _Updated 2026-11-28 (G16.1 seed)._
 
 ## Open questions for the owner
 
-- Camera pitch: the owner's numbers give about −54° at 40 m under G15.1's
-  log-distance easing, not −60° (design §5.12).
 - `game.json` fields beyond `format` / `modules` / `mcp` / `engine` are not
   documented in the engine snapshot; check them against P4's validator when
   the SDK lands.
