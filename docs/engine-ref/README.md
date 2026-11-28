@@ -12,5 +12,5 @@ these files from it instead of editing them here.
 | `quat-3d-FACTORY.md` | `docs/FACTORY.md` |
 | `quat-3d-ROADMAP.md` | `ROADMAP.md` |
 
-`docs/design/cozy-builder.md` is the game's own design document. It began in
-quat-3d (PR #104) and is now owned and maintained here.
+`docs/design.md` is the game's own design document (Part II). It began in
+quat-3d (PR #104); Part I (engine capabilities) stays there.

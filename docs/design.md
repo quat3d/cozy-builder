@@ -1,4 +1,10 @@
-# Cozy Builder: a Tiny Glade-style town builder, and the engine it needs
+# Cozy Builder: game design
+
+_Moved from quat-3d `docs/design/cozy-builder.md` (G16.0, revision 2) in
+G16.1. This file owns Part II (the game). Part I, the generic engine
+capabilities, stays in the engine repository:
+[quat-3d design, Part I](https://github.com/tomerab1/quat-3d/blob/master/docs/design/cozy-builder.md#part-i-engine-capabilities). References
+to §4.x below point there._
 
 _Status: design proposal, 2026-11-28 (ROADMAP G16.0), revision 2. It feeds
 G16 (the game) and the generic engine items P8, G5, G6.1, G11.1, G15.1,
@@ -43,7 +49,7 @@ Contents:
 1. [Player experience and core loop](#1-player-experience-and-core-loop)
 2. [What Tiny Glade does (research)](#2-what-tiny-glade-does-research)
 3. [Two layers: engine and game](#3-two-layers-engine-and-game)
-4. [Part I: engine capabilities](#part-i-engine-capabilities)
+4. [Part I: engine capabilities](#part-i-engine-capabilities-in-quat-3d)
 5. [Part II: the game](#part-ii-the-game-the-cozy-builder-repository)
 6. [Assets](#6-assets)
 7. [Performance targets](#7-performance-targets)
@@ -52,7 +58,8 @@ Contents:
 10. [Decisions](#10-decisions)
 
 Every published technique cited here is also in
-[`docs/reading/README.md`](../reading/README.md), under "Procedural
+[`docs/reading.md`](reading.md) (game) and the engine's
+[`docs/reading/README.md`](https://github.com/tomerab1/quat-3d/blob/master/docs/reading/README.md), under "Procedural
 building, curves & geometry", "Seasons, snow & ambient life" and
 "Cameras, tools & game architecture".
 
@@ -553,483 +560,16 @@ game method, so phases can ship before it.
 
 ---
 
-## Part I: engine capabilities
+## Part I: engine capabilities (in quat-3d)
 
-Each section is a generic capability with its ROADMAP item. The sections
-also note what the game uses each one for, but no game rule lives here.
-
-### 4.1 Input actions (G5)
-
-G7 (#22) hard-codes virtual axes and actions (`move_x`, `jump`, `fire`, …)
-in `script_input.hpp`. G5 replaces them with data:
-
-- **Action maps** are JSON assets: `{actions: [{name, type: button | axis1d
-  | axis2d, bindings: [...]}], contexts: [...]}`. Bindings cover keys, mouse
-  buttons, **mouse delta, wheel, pointer position and screen-edge zones**,
-  gamepad buttons and sticks, and chords (`ctrl+z`).
-- **Triggers**: pressed, released, held, tap, hold(t), double-click, and
-  **drag** (start / update / end with a dead zone in pixels, so a click is
-  not a drag).
-- **Modifiers**: dead zone, scale, invert, smoothing, and "relative to
-  camera yaw".
-- **A context stack.** The build tool, camera and UI contexts push and pop.
-  The top context consumes input first, and the UI consumes pointer input
-  over its widgets (G6.1).
-- **Rebinding and per-user save (G5.2)**: the user's overrides are stored
-  beside the project's defaults, never inside the game data.
-- **Access** from C++ (`input::Actions` service), Lua (`input.action(name)`,
-  keeping G7's API), and remote `input.inject` (A10.4 already plans it).
-  G7's built-in names become the default map, so existing scripts keep
-  working.
-
-**Game use:** `input/cozy.json` defines `camera.pan`, `camera.orbit`,
-`camera.zoom`, `tool.primary` (drag), `tool.cancel`, `edit.undo`,
-`edit.redo`, the tool hotkeys, and so on.
-
-### 4.2 Camera rig (G15.1: orbit / strategy rig)
-
-A generic `CameraRig` component drives the entity's `Transform` (the
-existing `Camera` component stays the lens). A `camera_rig_system` runs
-after input and before `transform_system`. The rig is a **target-space**
-rig, the standard RTS/builder/orbit design:
-
-```cpp
-struct CameraRig {                        // authored
-    glm::vec3 focus{0.0F};                // point on the ground the camera orbits
-    float     yaw_deg = 45.0F;            // heading, camera_framing.hpp convention
-    float     pitch_deg = -60.0F;         // negative looks down
-    float     distance = 40.0F;           // metres from focus
-    // Limits and feel
-    float     min_distance = 6.0F, max_distance = 250.0F;
-    float     pitch_near_deg = -40.0F;    // pitch at min_distance …
-    float     pitch_far_deg  = -65.0F;    // … and at max_distance (log-distance lerp)
-    bool      pitch_follows_zoom = true;  // otherwise pitch is free within limits
-    float     yaw_step_deg = 0.0F;        // 0 = free rotation; 45 / 90 = snapping
-    float     focus_halflife_s = 0.12F, yaw_halflife_s = 0.10F,
-              zoom_halflife_s = 0.15F, pitch_halflife_s = 0.15F;
-    float     ground_clearance = 2.0F;    // camera stays this far above the ground
-    float     focus_ground_halflife_s = 0.25F; // smoothing of focus height
-    RigBounds bounds;                     // rect or circle on XZ, soft margin
-    // System-managed: damped current values and velocities
-    RigState  state;
-};
-```
-
-- **Critically damped springs.** Each degree of freedom chases its target:
-  focus xyz, yaw, pitch, and **log** distance (so zoom feels uniform at every
-  scale). Each uses the exact critically damped spring in its half-life form
-  (Holden, *Spring-It-On*, 2021; Lowe, *Critically Damped Ease-In/Ease-Out
-  Smoothing*, GPG4 2004). The form is frame-rate independent, never
-  overshoots, and is already used by `foot_placement.cpp`. Yaw is damped
-  along the shortest arc.
-- **Pan**: keys and stick move the target focus in the yaw frame, at a
-  speed proportional to distance. **Edge scrolling** comes from a G5
-  binding (off in windowed mode by default). **Drag pan** is "grab the
-  world": at drag start, raycast the pointer onto the ground (physics
-  `cast_ray`, falling back to the plane y = focus.y) and remember the hit.
-  Each update, move the focus so the grabbed point stays under the pointer.
-  Drag pan bypasses focus smoothing for 1:1 feel and keeps the release
-  velocity with a decay, for inertia.
-- **Zoom toward the cursor**: scale distance by `pow(1.15, -wheel)` and move
-  the focus along the cursor ray so the ground point under the cursor stays
-  fixed.
-- **Pitch eases with zoom** when `pitch_follows_zoom` is set. Pitch is
-  interpolated between `pitch_near_deg` and `pitch_far_deg` on log distance:
-  close up it becomes a three-quarter view, far away it approaches top-down.
-  This is the common builder framing (see Nesky, *50 Game Camera Mistakes*,
-  GDC 2014; Haigh-Hutchinson, *Real-Time Cameras*, 2009).
-- **Terrain awareness**: the focus height follows ground height sampled at
-  the focus and four neighbours a few metres away, through a damped spring,
-  so bumps do not jolt the view. The camera keeps `ground_clearance` above
-  the ground under its own position. When it would dip below, the rig
-  raises pitch instead of moving the focus. A sphere cast (A10.1 shape cast)
-  can add collision against buildings. This is rarely needed above 40°
-  pitch, and it is optional.
-- **Bounds**: the target focus is clamped into `bounds` with a soft margin.
-  After a drag ends, an out-of-bounds focus springs back.
-- **Framing**: `camera_rig_frame(bounds_box)` reuses `frame_box()`
-  (`camera_framing.hpp`) to compute distance and focus for the current yaw
-  and pitch.
-- **Control from outside**: remote `camera.rig.get / set / frame` (fields as
-  above, plus `immediate: true` to skip smoothing), quat-mcp tools
-  `camera_rig_get / camera_rig_set / camera_rig_frame`, and a Lua table on
-  the component. Screenshots then come from a deterministic pose.
-- **Input**: an optional `CameraRigInput` component names G5 actions
-  (`pan`, `orbit`, `zoom`, `drag_pan`) so a game gets the full rig without
-  code. A game that wants other controls writes rig targets itself.
-
-G15.2 (third-person follow, sphere-cast collision, lock-on) and G15.3
-(cutscene tracks on G18 splines) keep the existing G15 scope.
-
-**Game use:** defaults of pitch about −60° at the default distance, free yaw
-(with an option for 45° steps), and bounds equal to the meadow.
-
-### 4.3 Splines and curve networks (G18)
-
-**G18.1 `Spline` component and curve library** (`engine_core`, no GPU):
-
-```cpp
-struct SplinePoint { glm::vec3 position{0.0F}; float width = 1.0F;
-                     float height = 0.0F; std::uint32_t tags = 0; };
-enum class SplineKind : std::uint8_t { centripetal_catmull_rom, cubic_bezier, polyline };
-struct Spline {
-    SplineKind               kind = SplineKind::centripetal_catmull_rom;
-    std::vector<SplinePoint> points;           // entity-local
-    bool                     closed = false;
-    bool                     follow_ground = true; // y re-projected onto the ground
-    float                    ground_offset = 0.0F;
-};
-// System-managed cache: arc-length table, ground-projected samples, bounds, revision.
-struct SplineCache { /* ... */ };
-```
-
-- **Centripetal Catmull-Rom** is the default for player-drawn curves. It
-  has no cusps or self-intersections within a segment and passes through
-  the points (Yuksel, Schaefer & Keyser, *Parameterization and applications
-  of Catmull-Rom curves*, CAD 2011). Cubic Bézier is available for authored
-  curves.
-- **Arc-length parameterisation**: a per-segment adaptive Gauss–Legendre
-  table, inverted by Newton steps with a bisection fallback.
-  `sample_by_spacing(cache, spacing, phase)` gives evenly spaced frames,
-  which every placement-along-curve feature needs.
-- **Frames**: `up_locked` (tangent projected to XZ with world up: walls,
-  fences) or **rotation-minimising** by the double-reflection method (Wang,
-  Jüttler, Zheng & Liu, ACM TOG 2008), for rails on slopes, ivy and
-  ribbons.
-- **Queries**: closest point (projection with a Newton refinement), curve
-  and curve intersections in XZ (segment BVH), offset curves, length, and
-  bounds.
-- **Ground projection** through a `GroundHeightFn`
-  (`navigation.hpp`/`ground_placement.hpp` already define the type). This
-  is the same sampler Scatter uses, so streamed tiles work.
-- Codec (`spline` component), remote `spline.*`, MCP `spline_*`, and Lua.
-
-**G18.2 Curve networks.** A `CurveNetwork` builds a planar graph from many
-splines that share a `network` id. It snaps endpoints within a radius,
-splits curves at XZ intersections, and classifies nodes by degree and angle:
-end, bend, T, X, and n-way. Edges and nodes get stable ids derived from
-their source spline ids and parameters, so a local edit keeps the other ids
-(needed for incremental regeneration and undo). This is generic: roads,
-rivers, rails and fences all need it.
-
-**G18.3 Stroke capture.** A runtime API turns a pointer drag into a clean
-spline. It collects ground hits (G5 drag plus raycast), resamples them by
-distance, removes jitter with Ramer–Douglas–Peucker, and fits a piecewise
-cubic within a tolerance (Schneider, *An Algorithm for Automatically Fitting
-Digitized Curves*, Graphics Gems 1990). It then converts the result to
-Catmull-Rom points. Options cover closing loops (endpoint within r of the
-start) and straight-line segments while Shift is held. The editor uses the
-same API for its spline gizmo (insert, drag and delete handles).
-
-### 4.4 Runtime procedural geometry (R23)
-
-**R23.1 Geometry kernel** (`engine_geometry`: CPU, deterministic, no
-graphics dependency, fully unit-tested):
-
-| Area | Content | Basis |
-|---|---|---|
-| 2D polygons | offset (miter, round), union, difference and intersection, simplify, orientation and repair | [Clipper2](https://github.com/AngusJohnson/Clipper2) (Boost licence; integer coordinates make it robust) |
-| Triangulation | polygons with holes | [earcut.hpp](https://github.com/mapbox/earcut.hpp) (ISC) |
-| Straight skeleton | weighted, for simple polygons. Produces the faces per input edge and the event heights: the roof primitive | Aichholzer, Aurenhammer, Alberts & Gärtner 1995; Felkel & Obdržálek 1998, with its known flaws corrected per Eder, Held & Palfrader, SoCG 2020; weights for gables per Kelly & Wonka 2011. Our own implementation, because CGAL's package is GPL. |
-| Sweeps | a 2D profile swept along G18 frames (open or closed, caps), lofts between profiles, extrusion of polygons with taper | Wang et al. 2008 frames |
-| Mesh builder | `MeshData` (vertices in the `asset::Vertex` layout, uint32 indices, submeshes), welding, flat or smooth normals by crease angle, MikkTSpace tangents, UV generators (box, planar, along-curve arc length) | Mikkelsen 2008 |
-| Optimisation | vertex-cache and fetch order, optional simplified LOD | meshoptimizer (already a dependency from R17) |
-| Rocks and stones | seeded procedural stone meshes: a rounded box or icosphere with layered noise displacement and chipped edges | — |
-
-Everything takes explicit seeds and returns `std::expected`. Robustness is
-part of the contract: degenerate input is repaired or refused with a precise
-error, never a crash. Fuzz tests run in `tests/geometry/`.
-
-**R23.2 Dynamic meshes.** Today `MeshAsset` is static and uploads block on
-a `TransferContext`. Generated content needs meshes that change at runtime:
-
-- A `DynamicMesh` component references a mesh in a `DynamicMeshStore`
-  service by id. The game submits `MeshData` (CPU) for an id. The store
-  uploads through a **staging ring with a per-frame byte budget**, swaps the
-  new buffers in at a frame boundary, and retires the old ones through the
-  existing `core::DeferredReleaseQueue` (2 frames in flight). The previous
-  mesh keeps drawing until the new one is resident, so nothing pops or
-  flickers.
-- Dynamic meshes go through the same draw collection as `MeshRenderer`
-  (batching, shadows, velocity contract, transparency rules), so every
-  renderer feature applies.
-- **Per-instance custom data** for `InstancedMesh` and `DynamicMesh`: a
-  `vec4` per instance (tint and appear-time), readable by the material
-  interface (A6, #19). It drives grow-in animations and variation without
-  more meshes or materials.
-- **Colliders from generated geometry**: an optional collider mode per
-  dynamic mesh (`none`, `boxes` (a list of oriented boxes), `convex`,
-  `mesh`). Jolt `MeshShape`s are built on the job pool and swapped on the
-  main thread. Static only, which matches the CLAUDE.md `collider_mesh`
-  rule. The body owner is the entity, so `cast_ray` hits map back to it.
-- **Navmesh dirtiness**: changed bounds mark nav regions for an incremental
-  rebake (Recast tiles). Used if villagers (G16.9) arrive.
-- **Incremental instance updates**: `InstancedMesh` gains stable instance
-  ranges per source key, so a generator can replace one wall segment's
-  stones without rewriting the entity's whole instance list or
-  re-uploading the whole buffer.
-
-**R23.3 GPU-generated meshes.** Generators can register a Slang compute
-module (same interface rules as A6 materials, no `#ifdef` variants) that
-writes vertex, index or instance buffers plus indirect draw arguments into
-pooled buffers. A render-graph `ComputePass` runs it when its inputs change.
-Every GPU generator has a CPU reference implementation that tests compare
-against, using the existing GPU-vs-CPU test pattern (R10.2). Use it for
-high-volume detail whose result the CPU does not need the same frame.
-
-### 4.5 Placement along curves, on surfaces, and brushes (R9.5)
-
-R9.2's `Scatter` places Poisson-disc or jittered-grid candidates in a
-rectangle or circle on the terrain (Bridson 2007), deterministically per
-seed, and writes `InstancedMesh::instances`. R9.5 generalises the domain and
-the output:
-
-- **Curve domain**: candidates along a G18 spline or curve network at
-  `spacing` (1D Poisson, or regular with jitter), with offsets across the
-  curve (`[-width/2, width/2]` bands), alignment (tangent, normal, up), and
-  start and end margins. This covers fence posts, lamp rows, stepping
-  stones and flowers along a wall foot.
-- **Surface domain**: area-weighted triangle sampling of a mesh (static or
-  `DynamicMesh`), with a normal or face filter (for example, "vertical faces
-  only" for ivy roots, "upward faces" for moss), plus raycast projection
-  onto colliders.
-- **Masks**: exclusion and inclusion by distance to curves, polygons and
-  volumes (keep trees off paths and out of houses), and by G19 terrain
-  paint channels.
-- **Brush layer**: a `ScatterBrush` holds a list of stroke operations (add
-  or erase in a circle with radius, density and seed). Each stroke
-  generates deterministically from its own seed, so replaying the list
-  reproduces the layer, and undo is just popping a stroke.
-- Deterministic as today: a candidate's fate depends only on its own
-  samples. The ground revision mechanism (`ScatterGround::revision`) also
-  fires on G19 terrain edits.
-
-### 4.6 Terrain editing (G19)
-
-Terrain is procedurally generated per tile (`Terrain` component, streaming,
-GPU synthesis, Jolt height fields). A builder needs **non-destructive edits
-on top of the generator**:
-
-- **G19.1 Edit layers.** An ordered, serialised list of edit operations per
-  scene. Each operation is a stamp with a shape (polygon, capsule along a
-  curve, or circle) and a falloff:
-  - `flatten_to(height or plane)`
-  - `raise / lower`
-  - `smooth`
-  - `paint(channel, weight)`
-
-  Channels are the material weights (path dirt, gravel, garden soil) and a
-  grass-density mask. Edits apply after generation, per tile, in order, and
-  deterministically. A CPU reference runs alongside a GPU path on R10.2's
-  tile images. When an edit changes, only the affected tile regions are
-  recomputed. The terrain pass, the Jolt height field, Scatter revisions,
-  the grass mask (R9.3) and nav regions are all refreshed.
-- `terrain.edit.add / remove / list` over remote, MCP and Lua, and a
-  `TerrainEdits` service for modules. Returns the edit id, which undo uses.
-- Ground queries (`world.ground_height`, Scatter's sampler, `ground_span`)
-  see the edited ground.
-
-### 4.7 Decals (R24)
-
-Deferred, box-projected decals write GBuffer albedo, normal and roughness
-with angle fade and sort order (Kim, *Screen Space Decals in Warhammer
-40,000: Space Marine*, SIGGRAPH 2012 talks). They are instanced, culled
-like instances, and later binned into R10.1's clusters for the forward
-pass. **Game use:** worn path edges, moss and damp stains at wall feet, and
-puddles when R13 wetness is high.
-
-### 4.8 Runtime UI subset (G6.1)
-
-The minimal subset of G6 that a tools-heavy game needs (not ImGui):
-
-- a retained widget tree from JSON layouts: panel, row and column (flex
-  layout), icon button, toggle group, slider, list or grid of thumbnails,
-  label, tooltip, and modal;
-- theme tokens (colours, radii, spacing), DPI scaling, SDF text with the
-  bundled Inter font, and icons from the Lucide set already in
-  `assets/fonts/`;
-- **input routing**: the UI context sits on top of the G5 stack, and pointer
-  input over a widget never reaches the world;
-- bindings: widgets bind to actions (`on_click: "tool.select:wall"`) and to
-  values exposed by C++ modules or Lua;
-- a render pass after tonemap, composited in sRGB (the lesson of #102),
-  with gamepad and keyboard focus navigation.
-
-Rich text, animation, localisation tables and screen transitions stay in
-the G6 follow-up.
-
-### 4.9 Save / load (G11.1)
-
-- **Slots**: `save.list / write / read / delete`, written atomically
-  (temporary file and rename), with format version, game id and version,
-  timestamp, play time, a thumbnail (screenshot service), and a payload of
-  **chunks**.
-- Chunks: the engine provides an `entities` chunk (every entity carrying
-  the `Saved` tag, written through the component codec) and the
-  `world_clock`, `season`, `weather` and `terrain_edits` chunks. Modules add chunks
-  with `save_chunk{name, version, write, read, migrate}`. Migrations run in
-  order when an older version is read. An unknown chunk is kept and
-  re-written untouched.
-- A **`Transient` tag** marks entities that scene files and saves skip:
-  derived, regenerable content.
-- Autosave on an interval and on quit. Loads are validated untrusted input,
-  read through `core::JsonFields`.
-- The Lua `save` / `load` contract remains G11.2.
-
-### 4.10 Command stack (E1, in `engine_core`)
-
-E1's undo/redo stack becomes an engine library, `core::CommandStack`,
-rather than editor-only code. Commands have `apply / revert`, merge rules
-for continuous drags, transactions (grouping), a memory budget, and a
-"clean" marker for unsaved-changes prompts. The editor (E1, E8.4) and games
-use the same class. Remote `edit.undo / redo` reach it.
-
-### 4.11 Picking and physics queries (existing)
-
-`PhysicsWorld::cast_ray()` already returns body, owner (entity id), point,
-normal and distance, with owner filtering. A10.1 (#54) adds `LayerMask`
-filtering, shape casts and overlap queries. G7 exposes `physics.raycast`
-to Lua. Picking is a raycast from the cursor ray (from `camera_system`'s
-matrices) against colliders: terrain height fields, R23.2 generated
-colliders and prop colliders. The owner field maps a hit to the entity.
-Nothing new is needed beyond R23.2's generated colliders. A layer for
-"pickable, non-physical" helpers can reuse `Layer::sensor` with
-`include_sensors`.
-
-### 4.12 Time of day and weather (existing or in review)
-
-- **R22.1 (#87)**: one `WorldClock` per scene (date, time, place, time
-  scale, `fixed_day`), real sun and moon ephemerides, and a per-tick
-  `astro::SkyState` (sun and moon direction, elevation, illuminance,
-  phase). It drives the `DirectionalLight`. `day_almanac()` gives sunrise,
-  sunset and civil dusk. There are `time.get / set / skip` methods and MCP
-  tools.
-- **R13.1 (#64)**: the `WeatherState` singleton (wind, cloud cover,
-  precipitation, wetness, snow), the GPU wind field, wet and snow surfaces,
-  and cloud shadows, with `weather.get / set` and MCP tools.
-- Lamps react through game systems that read `SkyState`, as plain
-  components (§5.9). The engine needs no new item for this.
-- **Seasons** build on both: R25 (§4.14) derives the season from the clock
-  and drives the weather from a climate profile.
-
-### 4.13 Rendering at builder scale (existing items)
-
-| Need | Item |
-|---|---|
-| Many identical stones, tiles, props and plants | R9.1 instanced draws, R9.2 `InstancedMesh` |
-| 100k+ instances without CPU culling cost | **R9.4** GPU per-instance culling and LOD (today culling is a CPU loop per instance: `instanced_mesh.hpp`) |
-| Hundreds of lamps | R10.1 clustered lights (`max_lights = 4096`), no shadows per lamp |
-| Glowing windows and lamp glass | GBuffer emission (A6, #19) plus per-instance custom data (R23.2) |
-| Ground cover that avoids paths | R9.3 GPU grass plus the G19 grass mask |
-| Foliage wind | R14 and the R13 wind field (#64) |
-| Tilt-shift look | R20 DoF (#79). A tilted focal plane is a small follow-up there. |
-| Stable sun shadows while time flows | R12 CSM with texel snapping |
-| Long-term look | R15 GI tiers, R12 GTAO |
-
-### 4.14 Seasons (R25)
-
-Seasons are generic: any game with a calendar wants them. The engine owns
-the **season parameter, the climate that drives the weather, the seasonal
-material machinery and snow accumulation**. Games own the **content**:
-which asset turns which colour, blossoms, drops its leaves or swaps to a
-bare variant (§5.16).
-
-**R25.1 Season state and climate.**
-
-- A `SeasonState` singleton is derived each tick by `season_system` (after
-  `world_clock_system`). Its core field is `year_phase` in [0, 1), where 0
-  is the local spring equinox.
-- **From the clock**: the phase is the apparent solar ecliptic longitude
-  ÷ 360°, shifted by 0.5 in the southern hemisphere. R22.1's Sun ephemeris
-  already computes that longitude, so equinoxes and solstices fall on their
-  real dates for the `WorldClock`'s latitude.
-- **Independent mode**: for games that want a short year without
-  fast-forwarding the days, the phase advances at `phase_rate` (years per
-  simulated second), so day and year cycles are decoupled. A cozy game can
-  use a 10-minute day and a 40-minute year. With `drive_clock_date` set, the
-  season writes the `WorldClock`'s calendar date (day of year = phase ×
-  year), while `fixed_day` keeps looping the time of day. Sun elevation, day
-  length and dusk then follow the season, so winter lamps come on earlier.
-  `manual` mode holds a phase that the UI, Lua or MCP set.
-- Derived fields for shaders and systems:
-  - `phase`
-  - four smooth season weights (spring, summer, autumn, winter), with
-    overlapping cosine windows
-  - `day_length_h`, from `day_almanac()`
-  - a per-frame constant block shared by every pass
-- A **`Climate`** component holds data curves over the year phase: mean
-  temperature and diurnal amplitude, precipitation probability, rain/snow
-  split by temperature, and cloud cover.
-- With `weather_auto` set, a seeded daily weather sequence drives
-  `WeatherState` targets (R13.1). `step_weather` already accumulates
-  wetness and snow from precipitation and temperature, so **winter snow
-  arrives and melts through R13's existing accumulation**. There is no
-  separate snow switch. Manual `weather.set` keeps working and suspends
-  `weather_auto` until it is re-enabled.
-- `season.get / set` over remote, MCP and Lua, and a codec field table
-  (A8 style).
-
-**R25.2 Seasonal materials and variants**, through Slang interfaces with no
-`#ifdef` variants (CLAUDE.md):
-
-- `lib/season.slang` defines an `ISeasonal` interface that a material
-  composes:
-  - `apply(inout SurfaceSample s, SeasonInputs in)`, where the inputs are
-    phase, weights, a per-instance spread hash and the world position.
-  - Implementations:
-    - `NoSeason`
-    - `ColourRamp`: albedo times a 1D ramp texture sampled at
-      `phase + spread`, so trees turn one by one. Ramps encode the
-      chlorophyll → carotenoid → anthocyanin progression the botany papers
-      model (Braitmaier, Diepstraten & Ertl 2004; Zhou, Dong & Mei).
-    - `LeafDrop`: a hashed alpha threshold rises over a phase interval, so
-      leaves thin out and vanish (Wyman & McGuire's hashed alpha keeps it
-      stable and coverage-correct with R12.11's mips). The depth, shadow
-      and velocity passes apply the same test, as the foliage rule in
-      CLAUDE.md requires.
-    - `Blossom`: blends a blossom albedo and mask layer in over an interval.
-    - `SeasonalGrass` for R9.3: colour ramp, height scale, and density
-      thinning and flattening under snow.
-  - Material JSON gains `"season": {"kind": "colour_ramp", "ramp": …,
-    "spread": 0.06}`. The pipeline specialises the material's Slang type,
-    as A6 does for material modules.
-- **Seasonal variant sets**: a `SeasonalVariants` component on a
-  `MeshRenderer` or `InstancedMesh` lists mesh variants by phase interval,
-  for example a full oak, a sparse autumn oak, a bare winter oak and a
-  snow-laden pine. The render collection picks a variant per instance from
-  `phase + spread`. Instances are re-partitioned only when the phase
-  crosses a threshold, not every frame (on the GPU with R9.4 later). This
-  covers assets whose leaves are not separable cards.
-- **Particles hook**: an R10.3 emitter parameter can follow a curve over
-  `phase`, for falling leaves in autumn or petals in spring.
-
-**R25.3 Snow accumulation masks.** R13.1 already has a global `snow`
-amount and a wet/snow surface layer in the lighting pass. R25.3 makes snow
-land only where it physically would:
-
-- A **precipitation occlusion map**: a top-down orthographic depth map
-  around the camera (a "shadow map from the sky", tilted by the wind). It
-  is re-rendered only when geometry changes (the dynamic mesh revision) or
-  the camera moves out of its region, and it is shared with R13's planned
-  rain occlusion. A surface point is exposed when nothing lies above it.
-  This is the occlusion-based method of Ohlsson & Seipel (SIGRAD 2004),
-  refined by Reynolds, Laycock & Day (*Real-time accumulation of
-  occlusion-based snow*, The Visual Computer 2015). Fearing's offline model
-  (SIGGRAPH 2000) is the physical reference for which surfaces hold snow.
-- **Coverage** = `accumulation × exposure × smoothstep(slope thresholds on
-  N·up, perturbed by world noise) × material snow_affinity`, where glass is
-  0, roof tiles are 1 and walls are about 0.6. It is blended into GBuffer
-  albedo, normal and roughness, and melt starts on steep, sun-facing faces
-  first. As a result, wall tops, crenellations and roof ridges whiten while
-  eaves, gate arches and the ground under trees stay clear.
-- **Terrain**: the same coverage, multiplied by a G19 paint channel
-  `snow_clear` (swept paths). Grass is flattened and hidden under snow
-  through `SeasonalGrass`.
-- Thick snow geometry (snow caps on roofs) is game content built with the
-  R23 kernel when wanted. The engine provides the mask.
-
-**R25.4 Frozen water** (after R16): ice and frost on water surfaces below
-0 °C for a sustained time, with a frost material layer.
+Part I lives in the engine repository and is maintained there:
+[§4.1–§4.14](https://github.com/tomerab1/quat-3d/blob/master/docs/design/cozy-builder.md#part-i-engine-capabilities). It covers input actions
+(G5), the camera rig (G15.1), splines and curve networks (G18), runtime
+procedural geometry (R23), placement (R9.5), terrain editing (G19), decals
+(R24), the runtime UI subset (G6.1), save / load (G11.1), the command stack
+(E1), picking and physics queries, time of day and weather, rendering at
+builder scale, and seasons (R25). This repository never changes those
+items; a need found here becomes an engine issue or ROADMAP entry there.
 
 ---
 
@@ -1038,23 +578,26 @@ land only where it physically would:
 ```
 cozy-builder/                     its own repository (§3.2)
   engine.lock                     pinned SDK version + archive SHA-256s
-  CMakeLists.txt                  find_package(quat3d) + quat_add_game_module + quat_add_game
+  CMakeLists.txt, cmake/          find_package(quat3d) (or QUAT3D_SOURCE_DIR) + quat_add_game
   game.json                       format 2: modules ["cozy_builder"], mcp "mcp", engine range
-  .github/workflows/              ci.yml, release.yml, sdk-bump.yml (§3.8)
-  .mcp.json                       runs the SDK's quat-mcp
-  CLAUDE.md, ROADMAP.md, docs/    the game's own process docs; this Part II moves here
-  module/                         C++ (public engine headers only)
+  .github/workflows/              ci.yml now; release.yml, sdk-bump.yml later (§3.8)
+  .mcp.json                       runs the SDK's quat-mcp (once the SDK ships it)
+  CLAUDE.md, ROADMAP.md, docs/    the game's own process docs; this file is docs/design.md
+  src/main.cpp                    thin entry, used only until quat_add_game generates one
+  src/cozy/                       C++ module (public engine headers only)
     register.cpp                  components, systems, build.* methods, Lua, chunks
+    camera_feel.*                 the owner's camera numbers (engine-free)
     intent/                       components + command types
     generate/                     walls/, buildings/, roofs/, paths/, fences/, ivy/
     tools/                        tool state machines (ghost, handles, erase)
     lamps.cpp, moods.cpp
   data/styles/*.json              wall, building, roof, fence and path styles
   data/seasons/*.json             per-asset seasonal variants, ramps, climate (§5.16)
-  data/props.json                 free-placement catalogue
+  data/props.json, data/kits.json free-placement catalogue; per-kit scale and forward
   input/cozy.json                 G5 action map
   ui/*.json                       G6.1 layouts
   scripts/*.lua                   light glue: mood presets, tutorial hints
+  scripts/*.sh                    fetch-assets, format and docs checks
   mcp/tools/*.md, mcp/skills/build-town/SKILL.md
   assets/                         scenes, icons, small CC0 meshes; big kits fetched (§6)
   tests/                          cozy_builder_tests (GoogleTest, CTest)
@@ -1391,6 +934,16 @@ The game ships a `CameraRig` and `CameraRigInput` with the owner's numbers:
 
 Tilt-shift DoF (R20) focuses at the rig's focus distance when available.
 
+**Open (found in G16.1).** G15.1 eases pitch linearly in log distance
+between `pitch_near_deg` at `min_distance` and `pitch_far_deg` at
+`max_distance` (Part I §4.2). With the numbers above (−40° at 6 m, −65° at
+180 m), the pitch at 40 m is −40° − 25° · ln(40/6)/ln(180/6) ≈ −53.9°, not
+−60°. Hitting −60° at 40 m needs one of: `pitch_near_deg` ≈ −53.7°
+(keeping −65° far), a shaped easing curve in G15.1, or accepting ≈ −54° at
+the default distance. The owner decides; until then `src/cozy/camera_feel`
+keeps the numbers above as authored and does not claim −60° comes out of
+the easing.
+
 ### 5.13 Undo / redo
 
 Commands work on **intent only**, through `core::CommandStack` (E1). A
@@ -1596,53 +1149,9 @@ times through R4 (#82) profiling zones.
 
 ## 8. Testing
 
-**Engine** (`tests/<module>/`, headless, GoogleTest):
-
-- **Curves (G18)**: arc-length accuracy against brute force, frame
-  continuity (no flips on RMF along helices), closest-point property tests,
-  stroke fit within tolerance, and network snapping and classification on
-  fixed fixtures with stable ids across edits.
-- **Geometry kernel (R23.1)**:
-  - Straight skeleton on fixtures (rectangle, L, U, T, a star, a concave
-    polygon, a near-degenerate polygon with collinear and equal-angle
-    events, and weights for gables) plus a **fuzz property suite** on
-    random simple polygons. Every face is planar and lies on its edge's
-    plane, the faces partition the polygon's area exactly, every input edge
-    gets exactly one face, and failures fall back and log.
-  - Clipper and earcut wrappers on holes and touching rings.
-  - The sweep has no NaNs and has correct winding.
-- **Dynamic meshes (R23.2)**: GPU tests on the surface-less device fixture.
-  A replacement keeps drawing the old mesh until upload completes, the
-  deferred release frees after 2 frames, and colliders swap.
-- **Terrain edits (G19)**: CPU vs GPU equality within tolerance,
-  order-dependence, and region-limited recompute equal to full recompute.
-- **Placement (R9.5)**: determinism per seed, and brush replay equals
-  incremental.
-- **Camera rig (G15.1)**: spring convergence without overshoot at variable
-  dt, grab-pan keeps the grabbed point under the cursor, zoom-to-cursor
-  invariance, and bounds.
-- **Game modules (G17)**: a fixture module registers a component, a system,
-  a method and a save chunk, then boots a headless app. `layering_check`
-  runs on every build.
-- **SDK (P8)**:
-  - `public_headers_self_contained` compiles every installed header alone.
-  - `sdk_consumer` installs the SDK and builds and tests
-    `examples/sdk-consumer/` against it (§3.5).
-  - The release workflow runs the consumer on all three OSes before
-    uploading.
-  - A config test checks that a mismatched compiler and a wrong
-    `find_package` version are refused with clear messages.
-- **Seasons (R25)**:
-  - Equinox and solstice phases match the R22 ephemeris for both
-    hemispheres.
-  - Independent mode is deterministic for a fixed dt sequence.
-  - Climate-driven weather sequences are reproducible per seed, and
-    winter's snow arrives and melts through R13's `step_weather`.
-  - The `ColourRamp`, `LeafDrop` and `Blossom` CPU references match the
-    GPU output in an image test.
-  - The variant partition flips only at thresholds.
-  - Snow coverage image tests: a roof is white, the ground under an eave
-    stays clear, and a swept path stays clear.
+Engine-side tests (curves, geometry kernel, dynamic meshes, terrain edits,
+placement, camera rig, game modules, the SDK and seasons) are listed in the
+[engine design §8](https://github.com/tomerab1/quat-3d/blob/master/docs/design/cozy-builder.md#8-testing). This repository owns the game tests:
 
 **Game** (the `cozy-builder` repository's `tests/`, the `cozy_builder_tests`
 executable, CTest, run by its own CI against the pinned SDK; GPU-free except
