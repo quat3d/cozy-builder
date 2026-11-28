@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <limits>
 
 namespace cozy {
@@ -13,7 +14,7 @@ TEST(CameraFeel, OwnerNumbersAreValid) {
 
 TEST(CameraFeel, OwnerNumbersMatchDesign) {
     constexpr CameraFeel feel = builder_camera_feel();
-    EXPECT_FLOAT_EQ(feel.default_pitch_deg, -60.0F);
+    EXPECT_NEAR(feel.default_pitch_deg, -53.94F, 0.005F);
     EXPECT_FLOAT_EQ(feel.default_distance_m, 40.0F);
     EXPECT_FLOAT_EQ(feel.pitch_near_deg, -40.0F);
     EXPECT_FLOAT_EQ(feel.pitch_far_deg, -65.0F);
@@ -21,6 +22,17 @@ TEST(CameraFeel, OwnerNumbersMatchDesign) {
     EXPECT_FLOAT_EQ(feel.max_distance_m, 180.0F);
     EXPECT_FLOAT_EQ(feel.yaw_step_deg, 0.0F);
     EXPECT_FLOAT_EQ(feel.bounds_margin_m, 20.0F);
+}
+
+// The default pitch is the value G15.1's camera rig eases to at the default
+// distance (linear in log distance between the near and far pitches), so the
+// game starts exactly where zooming would put it.
+TEST(CameraFeel, DefaultPitchMatchesTheLogDistanceEasing) {
+    constexpr CameraFeel feel = builder_camera_feel();
+    const float t = std::log(feel.default_distance_m / feel.min_distance_m) /
+                    std::log(feel.max_distance_m / feel.min_distance_m);
+    const float eased = feel.pitch_near_deg + (feel.pitch_far_deg - feel.pitch_near_deg) * t;
+    EXPECT_NEAR(feel.default_pitch_deg, eased, 0.01F);
 }
 
 [[nodiscard]] CameraFeelError error_of(const CameraFeel& feel) {
