@@ -7,8 +7,13 @@
 #   scripts/publish-screenshots.sh <screenshots-dir> <key> <sha>
 #     key: pr-<N> or the branch name; sha: the commit the screenshots show
 #
-# Needs GITHUB_TOKEN with contents: write and GITHUB_REPOSITORY. Retries the
-# push on a race with another publisher. Keeps the last 20 runs per key.
+# The branch holds one parentless commit: each publish rebuilds it from the
+# current tree plus this run and force-pushes with a lease on the tip it read,
+# so the history (and every clone) stays one snapshot, and a concurrent
+# publisher's run is never dropped (a lost lease retries from the new tip).
+# Keeps the last 20 runs per key and drops runs older than 30 days.
+#
+# Needs GITHUB_TOKEN with contents: write and GITHUB_REPOSITORY.
 # PUBLISH_REMOTE overrides the remote (tests).
 set -euo pipefail
 src="${1:?usage: publish-screenshots.sh <dir> <key> <sha>}"
@@ -23,6 +28,7 @@ compgen -G "$src/*.png" >/dev/null || { echo "error: no PNGs in $src" >&2; exit 
 
 branch=ci-screenshots
 keep=20
+max_age_s=$((30 * 24 * 3600))
 repo_url="${PUBLISH_REMOTE:-https://github.com/${GITHUB_REPOSITORY}.git}"
 raw_base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${branch}"
 auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
@@ -66,10 +72,12 @@ for attempt in 1 2 3 4 5; do
   rm -rf "$work" && mkdir -p "$work"
   git -C "$work" init -q
   git_ remote add origin "$repo_url"
+  tip=""
   if git_ fetch -q --depth 1 origin "$branch" 2>/dev/null; then
-    git_ checkout -q -B "$branch" FETCH_HEAD
+    tip="$(git_ rev-parse FETCH_HEAD)"
+    git_ checkout -q --orphan snapshot "$tip"
   else
-    git_ checkout -q --orphan "$branch"
+    git_ checkout -q --orphan snapshot
   fi
   dest="$work/runs/$key/$sha"
   rm -rf "$dest" && mkdir -p "$dest"
@@ -79,16 +87,23 @@ for attempt in 1 2 3 4 5; do
   # Prune old runs of this key (by publish time).
   (cd "$work/runs/$key" && for d in */; do printf '%s %s\n' "$(cat "$d/published" 2>/dev/null || echo 0)" "${d%/}"; done |
      sort -rn | tail -n +$((keep + 1)) | cut -d' ' -f2- | xargs -r rm -rf)
+  # Drop every run older than max_age_s (the one just added is new).
+  now=$(date -u +%s)
+  for stamp in "$work"/runs/*/*/published; do
+    [ -f "$stamp" ] || continue
+    if (( now - $(cat "$stamp") > max_age_s )); then rm -rf "$(dirname "$stamp")"; fi
+  done
+  find "$work/runs" -mindepth 1 -maxdepth 1 -type d -empty -delete
   write_index
   git_ add -A
   git_ -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
     commit -q -m "screenshots: $key $sha" || { echo "nothing to publish"; exit 0; }
-  if git_ push -q origin "HEAD:refs/heads/$branch"; then
+  if git_ push -q --force-with-lease="refs/heads/$branch:$tip" origin "HEAD:refs/heads/$branch"; then
     echo "published: ${raw_base}/runs/$key/$sha/"
     for png in "$dest"/*.png; do echo "  ${raw_base}/runs/$key/$sha/$(basename "$png")"; done
     exit 0
   fi
-  echo "push raced (attempt $attempt); retrying" >&2
+  echo "push raced (the branch moved since it was read; attempt $attempt); retrying" >&2
   sleep $((attempt * 3))
 done
 echo "error: could not publish after 5 attempts" >&2

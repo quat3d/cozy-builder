@@ -29,7 +29,12 @@ _Updated 2026-11-28 (G16.1 runs and packages, phase A)._
 
 - CI publishes the Linux screenshots to the `ci-screenshots` branch
   (`runs/<pr-N or branch>/<sha>/<scene>.png`, `index.md`), for reviewers
-  who cannot download Actions artifacts.
+  who cannot download Actions artifacts. The branch is one parentless commit,
+  rebuilt per publish and force-pushed with a lease (last 20 runs per key,
+  none older than 30 days), so clones never carry old PNGs.
+- G16.x polish: the engine's grass draw radius ends in a hard circular edge
+  onto the bare terrain (quat-3d #27), the most visible thing in the noon
+  frame (owner's review of PR #4).
 
 ## What runs (SDK v0.1.0)
 
