@@ -4,9 +4,12 @@ _Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
 
 ## In flight
 
-- **G16.1 phase B** (branch `g16.1/sdk-v0.2.0`): quat-3d SDK v0.2.0
-  pinned; the game is a native module in its own `cozy-builder` player; the
-  meadow has a season and climate. Phase A (v0.1.0, PR #4) is merged.
+- **G16.1 phase B: done** (branch `g16.1/sdk-v0.2.0`, PR #6, awaiting
+  review): quat-3d SDK v0.2.0 pinned; the game is a native module in its own
+  `cozy-builder` player; the meadow has a season and climate. CI builds,
+  tests, packages and smoke-tests on Linux, Windows and macOS (all green,
+  run 46315892665) and publishes the Linux screenshots. G16.1 stays open for
+  the kit pins. Phase A (v0.1.0, PR #4) is merged.
 - The quat-3d repository moved to `quat3d/quat-3d`; `engine.lock`, the SDK
   scripts and the docs use the new path.
 - Next after phase B: G16.2 walls (splines G18 and the geometry kernel R23
@@ -16,8 +19,8 @@ _Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
 
 - `engine.lock` pins v0.2.0. This session could not reach the GitHub API
   for the release's asset digests, so it hashed the downloaded archives into
-  `engine.lock`; CI's `scripts/sdk-bump.sh --verify` checks them against the
-  published digests.
+  `engine.lock`; CI's `scripts/sdk-bump.sh --verify` confirmed them against
+  the published digests.
 - **Game module and players (G17.1).** `cozy_builder_module`
   (`src/cozy/register.cpp`) registers `cozy.camera.ensure_builder_rig` in
   the `input` phase; `quat_add_game(... MODULES)` builds `cozy-builder`,
@@ -46,7 +49,8 @@ _Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
   Xvfb): warning-free build, 29/29 tests, `quat-pack` with the game's
   player, the SDK's package smoke test (`[game] native modules:
   cozy_builder`, start scene, action map, screenshot), and the screenshots:
-  noon 0.536, dusk 0.465, night 0.047 mean luma, in order.
+  noon 0.536, dusk 0.465, night 0.047 mean luma, in order. CI matches
+  (on v0.1.0 dusk was 0.140: #211).
 
 ## Blockers and engine asks
 
@@ -93,7 +97,7 @@ _Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
 
 ## Next
 
-1. Land phase B (CI on Linux, Windows and macOS, screenshots).
+1. Review and merge PR #6.
 2. G16.2 walls, once the orchestrator starts it.
 3. Pin the Quaternius and Kenney kits from a session that can reach their
    hosts; the nature kit's seasonal inventory.

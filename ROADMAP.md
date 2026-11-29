@@ -50,7 +50,7 @@ G17.2 → R25.1 → R25.2/R25.3 → R24 → R23.3.
       `quat-pack` packages it, smoke-tested on Linux, Windows and macOS;
       Linux screenshots in CI; real URLs, SHA-256s and licence records in
       the asset manifest where the hosts are reachable.
-    - [ ] **Phase B, SDK v0.2.0** (G17.1, R25.1): pin v0.2.0; the native
+    - [x] **Phase B, SDK v0.2.0** *(PR #6)* (G17.1, R25.1): pin v0.2.0; the native
       `cozy_builder_module` registration and the `cozy-builder` players via
       `quat_add_game()`, `game.json` format 2; the meadow's season and
       climate (scene + Lua glue; native season access waits for
