@@ -1,9 +1,9 @@
 # Pinned quat-3d SDK release. CI downloads quat3d-sdk-v<version>-<os> from
-# https://github.com/tomerab1/quat-3d/releases/tag/v<version>, checks each
+# https://github.com/quat3d/quat-3d/releases/tag/v<version>, checks each
 # SHA-256 below (scripts/sdk-fetch.sh) and cross-checks them against the
 # release's asset digests (scripts/sdk-bump.sh --verify). Bump with
 # scripts/sdk-bump.sh <version>; see docs/sdk-bump.md.
-version = "0.1.0"
-sha256_linux_x64 = "6a1e8f49a4ecefc4eec9e28523aead684b7fd2e787c77565751d4560dffb9bef"
-sha256_windows_x64 = "dc0efd4f8a5429b70af6400a13749c6cd3e643b016708d922cd5ca414d06dba5"
-sha256_macos_arm64 = "a75d08ffbde3b0a0630d4348cc5f4e23564e5e70b4d228a4f1864d0a78b35cfc"
+version = "0.2.0"
+sha256_linux_x64 = "a8ca22100459a0f944ed648c8dd574b31b268ba3b04de072105bba50f58ca2dc"
+sha256_windows_x64 = "f6fadcb671709987680db78dd4a598ad027d8758d3c6472bcb19c70e4916922a"
+sha256_macos_arm64 = "5764e1b4ec6af7d5fd4b9033c87f4fb94ed48c250cbaed711330872f54f1c707"

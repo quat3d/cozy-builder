@@ -1,7 +1,7 @@
 # Locates the quat-3d engine and sets:
 #   COZY_HAVE_ENGINE        the quat3d:: targets exist (quat-3d P8)
 #   COZY_HAVE_GAME_MODULES  the SDK defines quat_add_game_module() (quat-3d
-#                           G17.1: Registrar, native game modules); v0.1.0 does not
+#                           G17.1: Registrar, native game modules; since v0.2.0)
 #
 # Order: QUAT3D_SOURCE_DIR (add_subdirectory, development only), then
 # find_package(quat3d <MAJOR.MINOR of engine.lock> CONFIG). The SDK's version
