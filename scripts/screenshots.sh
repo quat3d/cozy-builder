@@ -56,9 +56,8 @@ PY
   echo "::group::$name ($datetime)"
   code=0
   # The SDK's Linux player prints "libunwind: __unw_add_dynamic_fde: bad fde"
-  # dozens of times (an SDK libc++/libunwind build issue, to be filed in
-  # quat-3d; docs/STATUS.md); filtered from the log only, never hidden in CI's
-  # package smoke test.
+  # dozens of times (quat-3d#194); filtered from this log only, never hidden
+  # in CI's package smoke test.
   xvfb-run -a -s "-screen 0 1920x1080x24" \
     env SDL_VIDEO_DRIVER=x11 QUAT_GAME="$project" QUAT_NO_AUDIO=1 QUAT_NO_VSYNC=1 \
         QUAT_NON_FINITE_CHECK=1 QUAT_INPUT_USER_FILE= QUAT_MAX_FRAMES="$frames" \

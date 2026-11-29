@@ -22,10 +22,10 @@ _Updated 2026-11-28 (G16.1 runs and packages, phase A)._
   - quat-3d#189: list `engine/input/*` and `engine/version.hpp` in the SDK's
     stable header set. `scripts/sdk-headers.allow` and `engine_api.hpp` cite
     it at those headers.
-- **To file in quat-3d:** the SDK Linux player logs "libunwind:
-  __unw_add_dynamic_fde: bad fde: FDE is really a CIE" dozens of times per
-  run (the SDK's libc++ / libunwind build and the unwind tables it
-  registers).
+  - quat-3d#194: the SDK Linux player logs "libunwind:
+    __unw_add_dynamic_fde: bad fde: FDE is really a CIE" dozens of times per
+    run (the SDK's libc++ / libunwind build and the unwind tables it
+    registers). `scripts/screenshots.sh` filters it from its own logs only.
 
 - CI publishes the Linux screenshots to the `ci-screenshots` branch
   (`runs/<pr-N or branch>/<sha>/<scene>.png`, `index.md`), for reviewers
