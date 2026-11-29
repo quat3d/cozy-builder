@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Boots the meadow in the SDK's quat-player under Xvfb + Mesa lavapipe at a
-# few times of day, checks each capture (scripts/capture.py) and writes PNGs
-# plus results.tsv to <out-dir>. The scene owns its WorldClock (QUAT_TIME is
-# ignored then), so each row runs a temporary copy of the project with the
-# clock set to that time and frozen.
+# Boots the meadow in the game's own player (cozy-builder, quat-3d G17.1)
+# under Xvfb + Mesa lavapipe at a few times of day, checks each capture
+# (scripts/capture.py) and writes PNGs plus results.tsv to <out-dir>. The
+# scene owns its WorldClock and season (QUAT_TIME is ignored then), so each
+# row runs a temporary copy of the project with the clock set to that time
+# and frozen, and the season held in mid-May with the authored weather.
 #
-#   scripts/screenshots.sh <quat-player> <out-dir>
+#   scripts/screenshots.sh <cozy-builder player> <out-dir>
 #
 # Exit 1 when any row crashed, timed out or failed its capture check.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-player="${1:?usage: screenshots.sh <quat-player> <out-dir>}"
-out="${2:?usage: screenshots.sh <quat-player> <out-dir>}"
+player="${1:?usage: screenshots.sh <player> <out-dir>}"
+out="${2:?usage: screenshots.sh <player> <out-dir>}"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 work="$(mktemp -d)"
@@ -21,21 +22,26 @@ icds=(/usr/share/vulkan/icd.d/lvp_icd*.json)
 export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-${icds[0]}}"
 
 # name | local datetime | frames | min luma | max luma | check | caption
-# The luma ranges make day brighter than dusk brighter than night, so the
-# WorldClock's sun is what lights the meadow.
+# Each row's luma band, plus the order check below (noon brighter than dusk
+# brighter than night), shows the WorldClock's sun is what lights the meadow.
+# Dusk's band is wide: v0.2.0's auto-exposure lifts low sun to about noon
+# brightness (quat-3d#211, fix in flight as #214); bring its ceiling back to
+# 0.30 once a pinned SDK has the fix. Night is dark and starless in SDK-built
+# players: the SDK installs no star catalogue (docs/STATUS.md, engine asks).
 rows=(
   "noon|2026-05-16T13:30:00+02:00|30|0.30|0.95||Meadow at midday, builder camera at 40 m (pitch about -54 deg)"
-  "dusk|2026-05-16T21:05:00+02:00|30|0.03|0.30||Meadow at dusk (sun about 1 deg up)"
-  "night|2026-05-16T23:45:00+02:00|30|0.001|0.03|--dark|Meadow at night: dark until the night sky (R22.2) and lamps (G16.5)"
+  "dusk|2026-05-16T21:05:00+02:00|30|0.03|0.55||Meadow at dusk (sun about 1 deg up); exposure lifts it toward noon (quat-3d#211)"
+  "night|2026-05-16T23:45:00+02:00|30|0.002|0.10|--dark|Meadow at night: dark, no lamps until G16.5"
 )
 
 printf 'name\tstatus\tluma\tcaption\n' > "$out/results.tsv"
 failed=0
+declare -A lumas=()
 for row in "${rows[@]}"; do
   IFS='|' read -r name datetime frames min_luma max_luma check caption <<<"$row"
   project="$work/$name"
   mkdir -p "$project"
-  cp -R "$root/game.json" "$root/assets" "$project/"
+  cp -R "$root/game.json" "$root/assets" "$root/mcp" "$project/"
   python3 -I - "$project/assets/scenes/meadow.json" "$datetime" <<'PY'
 import json
 import sys
@@ -47,6 +53,13 @@ clocks = [e for e in scene["entities"] if "world_clock" in e]
 if len(clocks) != 1:
     sys.exit("expected one world_clock entity")
 clocks[0]["world_clock"].update({"datetime": when, "time_scale": 0.0})
+# Hold the season at the row's date (mid-May, year phase 0.153) and keep the
+# authored weather, so a capture does not depend on the seeded sequence.
+seasons = [e for e in scene["entities"] if "season" in e]
+if len(seasons) != 1:
+    sys.exit("expected one season entity")
+seasons[0]["season"].update({"mode": "manual", "year_phase": 0.153,
+                             "drive_clock_date": False, "weather_auto": False})
 with open(path, "w", encoding="utf-8") as f:
     json.dump(scene, f, indent=2)
 PY
@@ -88,5 +101,20 @@ PY
   [ "$status" = ok ] || failed=1
   printf '%s\t%s\t%s\t%s\n' "$name" "$status" "$luma" "$caption" >> "$out/results.tsv"
   echo "$name: $status${luma:+ (luma $luma)}"
+  lumas[$name]="$luma"
 done
+
+# The sun sets the order: noon > dusk > night.
+if [ -n "${lumas[noon]:-}" ] && [ -n "${lumas[dusk]:-}" ] && [ -n "${lumas[night]:-}" ]; then
+  if python3 -I -c 'import sys; n, d, t = map(float, sys.argv[1:]); sys.exit(0 if n > d > t else 1)' \
+       "${lumas[noon]}" "${lumas[dusk]}" "${lumas[night]}"; then
+    echo "order: ok (noon ${lumas[noon]} > dusk ${lumas[dusk]} > night ${lumas[night]})"
+  else
+    echo "order: noon ${lumas[noon]}, dusk ${lumas[dusk]}, night ${lumas[night]}: not noon > dusk > night"
+    failed=1
+  fi
+else
+  echo "order: not checked (a row has no capture)"
+  failed=1
+fi
 exit "$failed"
