@@ -84,6 +84,14 @@ inline constexpr std::string_view k_component_weather = "weather";
 inline constexpr std::string_view k_component_season = "season";
 inline constexpr std::string_view k_component_climate = "climate";
 
+// quat_add_game()'s generated entry points list each module under its
+// game.json name, so module names (not only counts) are checked.
+inline constexpr bool k_module_entries_named = true;
+// Codec decoding refuses unknown fields, as for remote requests.
+inline constexpr bool k_strict_decode = true;
+// Encoding leaves out read-only fields.
+inline constexpr bool k_include_read_only = false;
+
 [[nodiscard]] inline ComponentRegistry& component_registry() {
     return engine::scene::component_registry();
 }
@@ -96,7 +104,7 @@ load_modules(std::span<const ModuleEntry> modules, const std::filesystem::path& 
 [[nodiscard]] inline std::expected<void, Error>
 check_required_modules(std::span<const std::string> required,
                        std::span<const ModuleEntry> modules) {
-    return engine::game::check_required_modules(required, modules, true);
+    return engine::game::check_required_modules(required, modules, k_module_entries_named);
 }
 
 [[nodiscard]] inline Error make_error(std::string message) {
@@ -162,13 +170,13 @@ load_game_project(const std::filesystem::path& project_root) {
                                                                 entt::entity entity,
                                                                 std::string_view name,
                                                                 const Json& value) {
-    return engine::scene::apply_component(registry, entity, name, value, true);
+    return engine::scene::apply_component(registry, entity, name, value, k_strict_decode);
 }
 
 // Codec component names an entity carries (read-only ones excluded).
 [[nodiscard]] inline std::vector<std::string_view> component_names(const entt::registry& registry,
                                                                    entt::entity entity) {
-    return engine::scene::component_names(registry, entity, false);
+    return engine::scene::component_names(registry, entity, k_include_read_only);
 }
 
 // One codec component as JSON (null when the entity lacks it).
@@ -176,7 +184,7 @@ load_game_project(const std::filesystem::path& project_root) {
                                            std::string_view name) {
     const std::string only[] = {std::string{name}};
     engine::scene::EncodeOptions options;
-    options.include_read_only = false;
+    options.include_read_only = k_include_read_only;
     options.only = only;
     Json all = engine::scene::encode_components(registry, entity, options);
     const auto it = all.find(only[0]);

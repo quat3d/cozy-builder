@@ -101,7 +101,7 @@ the development player needs `QUAT_GAME="$PWD"` to find the project.
 **Screenshots** (Linux, Xvfb + Mesa lavapipe; noon, dusk and night):
 `scripts/screenshots.sh build/src/cozy-builder screenshots`. CI publishes
 each run's captures to the
-[`ci-screenshots`](https://github.com/tomerab1/cozy-builder/blob/ci-screenshots/index.md)
+[`ci-screenshots`](https://github.com/quat3d/cozy-builder/blob/ci-screenshots/index.md)
 branch (`runs/<pr-N or branch>/<sha>/<scene>.png`).
 
 **Engine-free build** (no SDK; `cozy_core` and its tests only):

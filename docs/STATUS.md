@@ -46,7 +46,8 @@ _Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
   owns its camera (#180); `QUAT_FREE_CAMERA=1` gives a debug view. No game
   shaders, so Slang 2025.12 changes nothing here.
 - **Verified locally** on Linux (clang 18 + libc++, Mesa lavapipe under
-  Xvfb): warning-free build, 29/29 tests, `quat-pack` with the game's
+  Xvfb): warning-free build, 34/34 tests (with the module, negative season
+  checks and the mood script's H / N keys in the SDK's Lua), `quat-pack` with the game's
   player, the SDK's package smoke test (`[game] native modules:
   cozy_builder`, start scene, action map, screenshot), and the screenshots:
   noon 0.536, dusk 0.465, night 0.047 mean luma, in order. CI matches
@@ -58,20 +59,24 @@ _Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
   v0.2.0 (in progress). Native season logic (lamps at dusk, the season dial,
   applying `data/seasons/climate.json`) waits for it; `engine_api.hpp` and
   `engine_modules.hpp` cite it. Until then the season is scene data and Lua.
-- **New engine ask: star catalogue in the SDK.** The v0.2.0 SDK installs no
+- **quat-3d#260: star catalogue in the SDK.** The v0.2.0 SDK installs no
   `assets/sky/bright_stars.qsc`, and neither `quat_add_game()` nor
   `quat-pack` stages it, so an SDK-built player logs `no star field: star
   catalogue: cannot open …/assets/sky/bright_stars.qsc` and the night sky has
-  no stars. The catalogue is engine data and is not copied here.
-- **New engine ask: `quat-pack` ships the `mcp` folder.** `game.json`'s
+  no stars. The catalogue is engine data and is not copied here. The night
+  screenshot's band and caption cite it; re-measure once it ships.
+- **quat-3d#261: `quat-pack` ships the `mcp` folder.** `game.json`'s
   `mcp` must exist on disk when the project loads, but `quat-pack` does not
   stage it, so a packaged format-2 game with `mcp` fails at boot (`game.json:
   mcp: no such file or directory`). Worked around in data: `game.json` lists
-  `mcp` in `content`.
+  `mcp` in `content` (`mcp/README.md`); drop it from `content` once a pinned
+  SDK ships #261.
 - **quat-3d#211: exposure at low sun** (fix in flight as #214). Dusk renders
   at nearly noon brightness. `scripts/screenshots.sh` widens the dusk band
   to 0.55 and adds a noon > dusk > night order check; restore the 0.30
-  ceiling when a pinned SDK has #214.
+  ceiling when a pinned SDK has #214. Night's band is 0.002-0.10 (was
+  0.001-0.03): v0.2.0's night sky and auto-exposure (#127) show a moonlit
+  meadow (0.047); narrow it to the measured luma once #214 and #260 ship.
 - **quat-3d#172 (Windows SDK `bin/` DLLs)**: still open in v0.2.0.
   `scripts/stage-player.sh` stages the game's player with its full DLL
   closure. `quat_add_game()` already copies every `deps/bin` DLL next to the
@@ -91,7 +96,9 @@ _Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
 ## Open questions for the owner
 
 - `game.json` id `io.github.tomerab1.cozy-builder` (the package name is
-  `cozy-builder`). Confirm the reverse-DNS id.
+  `cozy-builder`). The repository moved to `quat3d/cozy-builder`; the id is
+  unchanged because changing it renames the package (the macOS bundle id
+  among others). Keep it or change it: the owner's call.
 - The climate numbers are a stylised central-European lowland year (design
   §5.16); tune them with G16.10's four-season screenshots.
 

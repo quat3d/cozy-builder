@@ -26,12 +26,19 @@ export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-${icds[0]}}"
 # brighter than night), shows the WorldClock's sun is what lights the meadow.
 # Dusk's band is wide: v0.2.0's auto-exposure lifts low sun to about noon
 # brightness (quat-3d#211, fix in flight as #214); bring its ceiling back to
-# 0.30 once a pinned SDK has the fix. Night is dark and starless in SDK-built
-# players: the SDK installs no star catalogue (docs/STATUS.md, engine asks).
+# 0.30 once a pinned SDK has the fix.
+# Night's band is 0.002-0.10 (0.001-0.03 on v0.1.0): v0.2.0 draws a night
+# sky and its histogram auto-exposure adapts down to 10^-3 lux (quat-3d#127),
+# so the meadow reads as moonlit (luma about 0.047), not black. The --dark
+# check still requires a real render (colours, no exact-black block). Night
+# is starless in SDK-built players: the SDK installs no star catalogue and
+# neither quat_add_game() nor quat-pack stages it (quat-3d#260). Once #214
+# and #260 are in a pinned SDK, re-measure and narrow the band to the
+# measured night luma +/-50%, keeping it well under dusk.
 rows=(
   "noon|2026-05-16T13:30:00+02:00|30|0.30|0.95||Meadow at midday, builder camera at 40 m (pitch about -54 deg)"
   "dusk|2026-05-16T21:05:00+02:00|30|0.03|0.55||Meadow at dusk (sun about 1 deg up); exposure lifts it toward noon (quat-3d#211)"
-  "night|2026-05-16T23:45:00+02:00|30|0.002|0.10|--dark|Meadow at night: dark, no lamps until G16.5"
+  "night|2026-05-16T23:45:00+02:00|30|0.002|0.10|--dark|Meadow at night: moonlit, no stars (quat-3d#260) or lamps (G16.5) yet"
 )
 
 printf 'name\tstatus\tluma\tcaption\n' > "$out/results.tsv"
