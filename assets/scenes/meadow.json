@@ -17,9 +17,34 @@
         "longitude_deg": 10.0,
         "north_offset_deg": 0.0,
         "time_scale": 120.0,
-        "fixed_day": true,
+        "fixed_day": false,
         "drive_sun": true,
         "sun_intensity": 3.0
+      }
+    },
+    {
+      "name": "Season",
+      "parent": -1,
+      "season": {
+        "enabled": true,
+        "mode": "independent",
+        "year_phase": 0.153,
+        "year": 2026,
+        "phase_rate": 0.000416667,
+        "drive_clock_date": true,
+        "weather_auto": true,
+        "weather_seed": 2026,
+        "weather_clock_time": true
+      },
+      "climate": {
+        "temperature_c": [5.5, 9.5, 13.5, 16.5, 18.0, 17.5, 14.0, 9.5, 5.0, 1.0, -1.0, 0.5],
+        "diurnal_range_c": [8.0, 9.0, 9.5, 9.5, 9.0, 8.0, 7.0, 5.5, 4.0, 3.5, 4.0, 6.0],
+        "precipitation_chance": [0.5, 0.5, 0.45, 0.45, 0.4, 0.4, 0.4, 0.45, 0.5, 0.5, 0.5, 0.45],
+        "cloud_cover": [0.55, 0.5, 0.45, 0.45, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.7, 0.65],
+        "wind_speed": [4.5, 4.0, 3.5, 3.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.0, 5.0, 5.0],
+        "temperature_variability_c": 3.0,
+        "weather_period_days": 3.0,
+        "transition": 0.25
       }
     },
     {

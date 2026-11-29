@@ -27,6 +27,10 @@
     { "name": "mood.time_later", "type": "button", "context": "mood", "bindings": ["key:period"] },
     { "name": "mood.time_earlier", "type": "button", "context": "mood", "bindings": ["key:comma"] },
     { "name": "mood.day_cycle", "type": "button", "context": "mood",
-      "trigger": "pressed", "bindings": ["key:t"] }
+      "trigger": "pressed", "bindings": ["key:t"] },
+    { "name": "mood.season_hold", "type": "button", "context": "mood",
+      "trigger": "pressed", "bindings": ["key:h"] },
+    { "name": "mood.season_next", "type": "button", "context": "mood",
+      "trigger": "pressed", "bindings": ["key:n"] }
   ]
 }

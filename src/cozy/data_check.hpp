@@ -38,8 +38,8 @@ struct DecodedScene {
                                                               const sdk::ActionMap& map);
 
 // game.json, the action map and the start scene of the project at `root`:
-// one terrain, grass and world clock, and an active camera driven by the
-// builder rig.
+// one terrain, grass, world clock and season with its climate, and an active
+// camera driven by the builder rig.
 [[nodiscard]] std::expected<void, sdk::Error>
 check_meadow_project(const std::filesystem::path& root);
 

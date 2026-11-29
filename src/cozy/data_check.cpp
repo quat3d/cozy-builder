@@ -66,7 +66,11 @@ struct MeadowEntities {
     int grasses = 0;
     int clocks = 0;
     int suns = 0;
+    int seasons = 0;
+    int climates = 0;
     entt::entity terrain = entt::null;
+    entt::entity season = entt::null;
+    entt::entity climate = entt::null;
 };
 
 [[nodiscard]] MeadowEntities find_meadow_entities(const DecodedScene& decoded) {
@@ -83,6 +87,12 @@ struct MeadowEntities {
                 ++found.clocks;
             } else if (name == sdk::k_component_dir_light) {
                 ++found.suns;
+            } else if (name == sdk::k_component_season) {
+                ++found.seasons;
+                found.season = e;
+            } else if (name == sdk::k_component_climate) {
+                ++found.climates;
+                found.climate = e;
             }
         }
         const auto* camera = registry.try_get<sdk::Camera>(e);
@@ -274,6 +284,12 @@ std::expected<void, sdk::Error> check_meadow_project(const std::filesystem::path
     if (found.terrains != 1 || found.grasses != 1 || found.clocks != 1 || found.suns != 1) {
         return fail(project->start_scene +
                     ": the meadow needs exactly one terrain, grass, world_clock and dir_light");
+    }
+    // R25.1: one season per scene; the game's climate profile sits on it
+    // (design §5.16).
+    if (found.seasons != 1 || found.climates != 1 || found.season != found.climate) {
+        return fail(project->start_scene +
+                    ": the meadow needs one season with its climate on the same entity");
     }
     if (found.camera == entt::null) {
         return fail(project->start_scene + ": no active camera");
