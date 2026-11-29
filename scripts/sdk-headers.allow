@@ -1,0 +1,42 @@
+# Engine headers the game may include: the stable set of design §3.4, as
+# globs over the installed include/ tree, one per line. Only
+# src/cozy/engine_*.hpp may include them (scripts/check-source-rules.sh).
+#
+# §3.4 stable API
+engine/game/*
+engine/core/error.hpp
+engine/core/json_fields.hpp
+engine/core/sim_clock.hpp
+engine/core/log.hpp
+engine/core/command_stack.hpp
+engine/core/path_confine.hpp
+engine/core/utf8_path.hpp
+engine/scene/components.hpp
+engine/scene/scene.hpp
+engine/scene/scene_io.hpp
+engine/scene/component_json.hpp
+engine/scene/instanced_mesh.hpp
+engine/scene/scatter.hpp
+engine/scene/ground_placement.hpp
+engine/scene/camera_framing.hpp
+engine/scene/navigation.hpp
+engine/scene/camera_rig.hpp
+engine/scene/spline.hpp
+engine/scene/world_clock.hpp
+engine/geometry/*
+engine/physics/physics_world.hpp
+engine/terrain/heightmap.hpp
+engine/terrain/edits.hpp
+engine/astro/*
+engine/weather/*
+engine/remote/rpc_server.hpp
+engine/project/game_project.hpp
+engine/script/module_bind.hpp
+#
+# Exceptions: not in the §3.4 table, but listed as "Stable API" in quat-3d
+# v0.1.0's docs/sdk.md ("What is stable"). Reconciling §3.4 with it is an
+# open quat-3d request (docs/STATUS.md); drop these comments once it lands.
+engine/input/action_map.hpp
+engine/input/actions.hpp
+engine/input/device_state.hpp
+engine/version.hpp

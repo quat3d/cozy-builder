@@ -1,10 +1,13 @@
 #pragma once
 
-// Every engine API spelling the game relies on, checked against the
-// installed headers of the SDK pinned in engine.lock (quat-3d v0.1.0). Game
-// code outside this header uses only the aliases and adapters below, so an
-// SDK bump fixes spellings here only. Items not in a released SDK yet live in
-// engine_modules.hpp (G17.1) and engine_player.hpp.
+// The game's one door to the engine: every engine header it includes (an
+// allowlist, scripts/sdk-headers.allow) and the aliases and adapters game
+// code uses, checked against the SDK pinned in engine.lock (quat-3d
+// v0.1.0). Released members of these types (CameraRig fields, ActionMap,
+// Scene, GameProject, Error) are used directly elsewhere; an SDK bump checks
+// those uses through the compiler and the header diff (docs/sdk-bump.md).
+// Unreleased spellings live in engine_modules.hpp (G17.1) and
+// engine_player.hpp.
 
 #include <engine/core/error.hpp>           // P8 stable set
 #include <engine/core/json_fields.hpp>     // P8 stable set

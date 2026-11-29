@@ -110,6 +110,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # Game CI builds against the pinned SDK only, never an engine checkout.
+      - name: No engine source override
+        run: |
+          [ -z "${QUAT3D_SOURCE_DIR:-}" ] || { echo "::error::QUAT3D_SOURCE_DIR is set; game CI uses the pinned SDK only"; exit 1; }
+
       - name: Download and verify the SDK
         run: |
           sdk="$(scripts/sdk-fetch.sh ${{ matrix.os }} "$RUNNER_TEMP/quat3d-sdk")"
@@ -157,7 +162,7 @@ jobs:
           CXX: ${{ runner.os == 'Linux' && 'clang++-18' || '' }}
         run: |
           [ -n "$CC" ] || unset CC CXX
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -UQUAT3D_SOURCE_DIR \
             -DCMAKE_TOOLCHAIN_FILE="$SDK/lib/cmake/quat3d/quat3d-toolchain.cmake" \
             -DCOZY_REQUIRE_ENGINE=ON -DCOZY_WARNINGS_AS_ERRORS=ON
       - name: Build
@@ -171,6 +176,9 @@ jobs:
       # v0.1.0 SDK's bin/ lacks (scripts/stage-player.sh).
       - name: Package (quat-pack)
         id: package
+        env:
+          # On pull_request, GITHUB_SHA is the merge commit; name the head.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             pack="$SDK/bin/quat-pack.exe"
@@ -180,7 +188,7 @@ jobs:
             player="$SDK/bin/quat-player"
           fi
           "$pack" . --player "$player" --out dist \
-            --build-id "dev.${GITHUB_SHA::7}" | tee pack.log
+            --build-id "dev.${HEAD_SHA::7}" | tee pack.log
           archive=$(sed -n 's/^\[pack\] package //p' pack.log | tail -n1)
           [ -n "$archive" ] || { echo "::error::quat-pack wrote no package"; exit 1; }
           echo "archive=dist/$(basename "$archive")" >> "$GITHUB_OUTPUT"

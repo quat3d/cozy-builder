@@ -8,8 +8,12 @@
 check fails (exit 1) on a frame that is not a real render: too few colours
 (blank or uniform), a large exact-black rectangle (a NaN or Inf in the HDR
 chain renders as exact black), or a mean luma outside the given range.
---dark checks only the luma range: a night frame before the engine draws a
-night sky (quat-3d R22.2) is legitimately near-uniform and near-black.
+--dark is for a night frame before the engine draws a night sky (quat-3d
+R22.2): near-black and nearly uniform is legitimate there, so it requires
+fewer colours and checks the share of exact-black pixels instead of the
+largest black rectangle. A real lavapipe night frame has about 10% exact
+black and 57 colours; a frame that NaN'd or was cleared but never drawn is
+almost all exact black. Re-baseline when R22.2 lands.
 Exit 2: unreadable input. Standard library only.
 """
 
@@ -19,6 +23,8 @@ import sys
 import zlib
 
 MIN_COLOURS = 64
+MIN_COLOURS_DARK = 16
+MAX_EXACT_BLACK_SHARE_DARK = 0.5
 MAX_BLACK_SHARE = 0.01
 MIN_BLACK_SIDE = 16
 MAX_PIXELS = 8192 * 8192
@@ -88,9 +94,19 @@ def check(args):
     width, height, px = read_ppm(args.input)
     luma = mean_luma(px)
     if args.dark:
+        pixels = width * height
+        colours = len({px[i:i + 3] for i in range(0, len(px), 3)})
+        black = sum(1 for i in range(0, len(px), 3) if px[i:i + 3] == b"\x00\x00\x00")
+        if colours < MIN_COLOURS_DARK:
+            return f"only {colours} colours: blank frame, not a night render"
+        if black > MAX_EXACT_BLACK_SHARE_DARK * pixels:
+            return f"{black / pixels:.0%} exact-black pixels (NaN/Inf, or never drawn?)"
+        if args.min_luma is not None and luma < args.min_luma:
+            return f"mean luma {luma:.4f} below {args.min_luma} for a night frame"
         if args.max_luma is not None and luma > args.max_luma:
             return f"mean luma {luma:.3f} above {args.max_luma} for a night frame"
-        print(f"capture: {args.input}: ok, dark ({width}x{height}, luma {luma:.3f})")
+        print(f"capture: {args.input}: ok, dark ({width}x{height}, {colours} colours, "
+              f"{black / pixels:.1%} exact black, luma {luma:.4f})")
         return None
     colours = len({px[i:i + 3] for i in range(0, len(px), 3 * 7)})
     if colours < MIN_COLOURS:

@@ -31,12 +31,17 @@ installed SDK (ROADMAP P8 in quat-3d):
   not `BuilderCamera`). Never push to quat-3d from this repository's sessions.
 - `docs/engine-ref/` holds read-only snapshots of engine documents. Refresh them from
   quat-3d; never edit them here.
-- Code that calls an SDK API not yet released goes through
-  [`src/cozy/engine_api.hpp`](src/cozy/engine_api.hpp) (and `engine_player.hpp` for the
-  player entry point), which names the engine item each spelling depends on. That covers
-  member names, enumerators and signatures, not just type names: game code uses only the
-  aliases, game-side PODs and adapters there. When the item ships, fix the spelling there.
-- `scripts/check-source-rules.sh` enforces the include rules in CI.
+- Only `src/cozy/engine_*.hpp` include engine headers, and only those in the
+  stable-set allowlist `scripts/sdk-headers.allow`. Code that calls an SDK API not yet
+  released goes through [`src/cozy/engine_modules.hpp`](src/cozy/engine_modules.hpp)
+  (G17.1) or `engine_player.hpp` (the player entry point), which name the engine item
+  each spelling depends on; released API is aliased in
+  [`src/cozy/engine_api.hpp`](src/cozy/engine_api.hpp). For unreleased items that
+  covers member names, enumerators and signatures, not just type names: game code uses
+  only the aliases, game-side PODs and adapters there. When the item ships, move its
+  spellings into `engine_api.hpp` (docs/sdk-bump.md).
+- `scripts/check-source-rules.sh` enforces the include rules in CI (an allowlist, not a
+  denylist).
 
 ## Game architecture
 

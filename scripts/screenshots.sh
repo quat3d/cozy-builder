@@ -26,7 +26,7 @@ export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-${icds[0]}}"
 rows=(
   "noon|2026-05-16T13:30:00+02:00|30|0.30|0.95||Meadow at midday, builder camera at 40 m (pitch about -54 deg)"
   "dusk|2026-05-16T21:05:00+02:00|30|0.03|0.30||Meadow at dusk (sun about 1 deg up)"
-  "night|2026-05-16T23:45:00+02:00|30|0.00|0.03|--dark|Meadow at night: dark until the night sky (R22.2) and lamps (G16.5)"
+  "night|2026-05-16T23:45:00+02:00|30|0.001|0.03|--dark|Meadow at night: dark until the night sky (R22.2) and lamps (G16.5)"
 )
 
 printf 'name\tstatus\tluma\tcaption\n' > "$out/results.tsv"
@@ -55,6 +55,10 @@ PY
   rm -f "$ppm"
   echo "::group::$name ($datetime)"
   code=0
+  # The SDK's Linux player prints "libunwind: __unw_add_dynamic_fde: bad fde"
+  # dozens of times (an SDK libc++/libunwind build issue, to be filed in
+  # quat-3d; docs/STATUS.md); filtered from the log only, never hidden in CI's
+  # package smoke test.
   xvfb-run -a -s "-screen 0 1920x1080x24" \
     env SDL_VIDEO_DRIVER=x11 QUAT_GAME="$project" QUAT_NO_AUDIO=1 QUAT_NO_VSYNC=1 \
         QUAT_NON_FINITE_CHECK=1 QUAT_INPUT_USER_FILE= QUAT_MAX_FRAMES="$frames" \

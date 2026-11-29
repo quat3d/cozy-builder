@@ -2,7 +2,6 @@
 
 #include "cozy/builder_rig.hpp"
 
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -188,7 +187,7 @@ std::expected<DecodedScene, sdk::Error> decode_scene(const sdk::Json& doc) {
 std::expected<void, sdk::Error> check_rig_matches_feel(const sdk::CameraRig& rig,
                                                        const CameraFeel& feel) {
     const sdk::CameraRig want = builder_rig(feel);
-    const std::array<std::pair<std::string_view, std::pair<float, float>>, 14> fields{{
+    const std::pair<std::string_view, std::pair<float, float>> fields[] = {
         {"yaw_deg", {rig.yaw_deg, want.yaw_deg}},
         {"pitch_deg", {rig.pitch_deg, want.pitch_deg}},
         {"distance", {rig.distance, want.distance}},
@@ -202,7 +201,7 @@ std::expected<void, sdk::Error> check_rig_matches_feel(const sdk::CameraRig& rig
         {"bounds.max[0]", {rig.bounds.max.x, want.bounds.max.x}},
         {"bounds.max[1]", {rig.bounds.max.y, want.bounds.max.y}},
         {"bounds.margin", {rig.bounds.margin, want.bounds.margin}},
-    }};
+    };
     for (const auto& [field, values] : fields) {
         if (auto ok = expect_near(field, values.first, values.second); !ok) {
             return ok;

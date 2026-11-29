@@ -1,20 +1,42 @@
 #!/usr/bin/env bash
 # Enforces CLAUDE.md rules that a compiler cannot: the SDK-only include
 # boundary, no exceptions, no ImGui, and file size limits.
+#
+# Engine includes are an allowlist: every #include of engine/... must name a
+# header matching scripts/sdk-headers.allow (the design §3.4 stable set plus
+# commented exceptions), and only src/cozy/engine_*.hpp may include one.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 status=0
 fail() { echo "error: $*" >&2; status=1; }
 
 mapfile -t sources < <(git ls-files 'src/*' 'tests/*' | grep -E '\.(cpp|hpp|h|cc)$' || true)
+mapfile -t allowed < <(grep -vE '^\s*(#|$)' scripts/sdk-headers.allow 2>/dev/null || true)
+(( ${#allowed[@]} )) || fail "scripts/sdk-headers.allow is missing or empty"
+
+engine_header_allowed() {
+    local header="$1" glob
+    for glob in "${allowed[@]}"; do
+        # shellcheck disable=SC2053 # the right side is a glob on purpose
+        [[ "$header" == $glob ]] && return 0
+    done
+    return 1
+}
 
 for f in "${sources[@]}"; do
     if grep -nE '#\s*include\s*[<"](\.\./)*(src|quat-3d|quat3d)/' "$f"; then
         fail "$f: includes an engine source path; use installed <engine/...> headers only"
     fi
-    if grep -nE '#\s*include\s*[<"]engine/(rhi|renderer|cook|net|editor)/' "$f"; then
-        fail "$f: includes an engine header outside the stable SDK set (design §3.4)"
+    if grep -nE '#\s*include\s*[<"](/|[A-Za-z]:|[^>"]*\.\./)' "$f"; then
+        fail "$f: absolute or '..' include paths are not allowed"
     fi
+    while IFS= read -r header; do
+        if [[ "$f" != src/cozy/engine_*.hpp ]]; then
+            fail "$f: includes <$header>; engine headers are included only by src/cozy/engine_*.hpp"
+        elif ! engine_header_allowed "$header"; then
+            fail "$f: <$header> is not in the stable set (scripts/sdk-headers.allow, design §3.4)"
+        fi
+    done < <(sed -nE 's@^\s*#\s*include\s*[<"](engine/[^>"]*)[>"].*@\1@p' "$f")
     if grep -nE '#\s*include\s*[<"](imgui|ImGuizmo)' "$f"; then
         fail "$f: games never include ImGui"
     fi
