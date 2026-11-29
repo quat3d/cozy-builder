@@ -232,3 +232,48 @@ jobs:
             ${{ runner.temp }}/smoke dir ü 画/smoke.log
             ${{ runner.temp }}/smoke dir ü 画/smoke.ppm
           if-no-files-found: ignore
+
+  # Publishes the Linux screenshots to the ci-screenshots branch
+  # (runs/<pr-N or branch>/<sha>/<scene>.png plus index.md), so reviewers
+  # without Actions-artifact access can see the renders. Same-repository
+  # runs only: a fork's token cannot write.
+  publish-screenshots:
+    name: publish screenshots
+    needs: sdk
+    if: >-
+      always() &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: ci-screenshots-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Download screenshots
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: screenshots-linux
+          path: screenshots
+      - name: Publish to the ci-screenshots branch
+        if: steps.download.outcome == 'success' && hashFiles('screenshots/*.png') != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          KEY: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          scripts/publish-screenshots.sh screenshots "$KEY" "$HEAD_SHA" | tee published.txt
+          {
+            echo "## Screenshots"
+            echo
+            echo "Index: https://github.com/${GITHUB_REPOSITORY}/blob/ci-screenshots/index.md"
+            echo
+            sed -n 's#^  \(https://.*\.png\)$#- \1#p' published.txt
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -88,7 +88,10 @@ bash "$sdk/share/quat3d/scripts/smoke-test-package.sh" dist/cozy-builder-0.0.1-l
 ```
 
 **Screenshots** (Linux, Xvfb + Mesa lavapipe; noon, dusk and night):
-`scripts/screenshots.sh "$sdk/bin/quat-player" screenshots`.
+`scripts/screenshots.sh "$sdk/bin/quat-player" screenshots`. CI publishes
+each run's captures to the
+[`ci-screenshots`](https://github.com/tomerab1/cozy-builder/blob/ci-screenshots/index.md)
+branch (`runs/<pr-N or branch>/<sha>/<scene>.png`).
 
 **Engine-free build** (no SDK; `cozy_core` and its tests only):
 

@@ -11,13 +11,13 @@
 
 #include <engine/core/error.hpp>           // P8 stable set
 #include <engine/core/json_fields.hpp>     // P8 stable set
-#include <engine/input/action_map.hpp>     // G5.1
+#include <engine/input/action_map.hpp>     // stable per quat-3d sdk.md; quat-3d#189
 #include <engine/project/game_project.hpp> // P4
 #include <engine/scene/camera_rig.hpp>     // G15.1
 #include <engine/scene/component_json.hpp> // S2 / A2 scene codec
 #include <engine/scene/components.hpp>     // P8 stable set
 #include <engine/scene/scene.hpp>          // P8 stable set
-#include <engine/version.hpp>              // P8
+#include <engine/version.hpp>              // stable per quat-3d sdk.md; quat-3d#189
 
 #include <entt/entity/registry.hpp>
 #include <nlohmann/json.hpp>

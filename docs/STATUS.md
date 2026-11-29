@@ -12,21 +12,24 @@ _Updated 2026-11-28 (G16.1 runs and packages, phase A)._
 - Engine asks are filed in quat-3d: #172 (Windows SDK DLLs), #173 (public
   WorldClock header), #174 (GPU-free scene decode); the native player is
   #140 (G17.1).
-- **To file in quat-3d** (owner's review of PR #4; this session cannot file
-  there, so the orchestrator files them and the numbers go here):
-  - *player: device loss at present on MoltenVK paravirtual GPU is fatal
-    with no diagnostics.* The SDK's `quat-player-shipping` hit `[fatal]
-    vkQueuePresentKHR failed (-4)` (`VK_ERROR_DEVICE_LOST`) on its first
-    present in the SDK's own package smoke test on `macos-15`, after the
+- **Filed in quat-3d after the owner's review of PR #4:**
+  - quat-3d#191: player device loss at present on the MoltenVK paravirtual
+    GPU is fatal with no diagnostics. The SDK's `quat-player-shipping` hit
+    `[fatal] vkQueuePresentKHR failed (-4)` (`VK_ERROR_DEVICE_LOST`) on its
+    first present in the SDK's package smoke test on `macos-15`, after the
     scene loaded ([job 141159774130](https://github.com/tomerab1/cozy-builder/actions/runs/46203152517/job/141159774130),
-    artifact `smoke-macos-arm64`); the re-run passed.
-  - *SDK docs: list `engine/input/*` and `engine/version.hpp` in the stable
-    set.* quat-3d's `docs/sdk.md` calls them Stable API; the design's §3.4
-    table does not list them. `scripts/sdk-headers.allow` carries them as
-    commented exceptions until the two agree.
-  - *SDK Linux player: "libunwind: __unw_add_dynamic_fde: bad fde: FDE is
-    really a CIE" logged dozens of times per run* (the SDK's libc++ /
-    libunwind build and the unwind tables it registers).
+    artifact `smoke-macos-arm64`); the re-run passed. CI keeps no retry.
+  - quat-3d#189: list `engine/input/*` and `engine/version.hpp` in the SDK's
+    stable header set. `scripts/sdk-headers.allow` and `engine_api.hpp` cite
+    it at those headers.
+- **To file in quat-3d:** the SDK Linux player logs "libunwind:
+  __unw_add_dynamic_fde: bad fde: FDE is really a CIE" dozens of times per
+  run (the SDK's libc++ / libunwind build and the unwind tables it
+  registers).
+
+- CI publishes the Linux screenshots to the `ci-screenshots` branch
+  (`runs/<pr-N or branch>/<sha>/<scene>.png`, `index.md`), for reviewers
+  who cannot download Actions artifacts.
 
 ## What runs (SDK v0.1.0)
 

@@ -34,8 +34,8 @@ engine/project/game_project.hpp
 engine/script/module_bind.hpp
 #
 # Exceptions: not in the §3.4 table, but listed as "Stable API" in quat-3d
-# v0.1.0's docs/sdk.md ("What is stable"). Reconciling §3.4 with it is an
-# open quat-3d request (docs/STATUS.md); drop these comments once it lands.
+# v0.1.0's docs/sdk.md ("What is stable"). quat-3d#189 adds them to the
+# stable header set; move them up into the §3.4 list once it lands.
 engine/input/action_map.hpp
 engine/input/actions.hpp
 engine/input/device_state.hpp
