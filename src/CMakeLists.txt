@@ -13,14 +13,16 @@ add_library(cozy_sdk STATIC
 target_link_libraries(cozy_sdk PUBLIC cozy_core quat3d::engine PRIVATE cozy_build_policy)
 
 if(COZY_HAVE_GAME_MODULES)
-    # quat-3d G17.1: quat_add_game_module() and its arguments are the design's
-    # (§3.6) and unchecked until an SDK ships them; quat_add_game()'s are v0.1.0's.
+    # quat-3d G17.1: the game module and the players quat_add_game() generates
+    # around it (cozy-builder, cozy-builder-shipping and, when the SDK has the
+    # editor, cozy-builder-editor), each with a generated main() that registers
+    # the module. NAME is game.json's "modules" entry.
     quat_add_game_module(cozy_builder_module
         SOURCES cozy/register.cpp
-        REGISTER cozy::register_module)
+        REGISTER cozy::register_module
+        NAME cozy_builder)
     target_link_libraries(cozy_builder_module PRIVATE cozy_sdk cozy_build_policy)
     quat_add_game(cozy-builder
-        SOURCES main.cpp
-        ASSETS ${PROJECT_SOURCE_DIR}/assets
-        LIBRARIES cozy_builder_module cozy_build_policy)
+        PROJECT_DIR ${PROJECT_SOURCE_DIR}
+        MODULES cozy_builder_module)
 endif()

@@ -3,27 +3,30 @@
 // The game's one door to the engine: every engine header it includes (an
 // allowlist, scripts/sdk-headers.allow) and the aliases and adapters game
 // code uses, checked against the SDK pinned in engine.lock (quat-3d
-// v0.1.0). Released members of these types (CameraRig fields, ActionMap,
-// Scene, GameProject, Error) are used directly elsewhere; an SDK bump checks
-// those uses through the compiler and the header diff (docs/sdk-bump.md).
-// Unreleased spellings live in engine_modules.hpp (G17.1) and
-// engine_player.hpp.
+// v0.2.0). Released members of these types (CameraRig fields, ActionMap,
+// Scene, GameProject, Registrar, Error) are used directly elsewhere; an SDK
+// bump checks those uses through the compiler and the header diff
+// (docs/sdk-bump.md). Unreleased spellings live in engine_modules.hpp.
 
-#include <engine/core/error.hpp>           // P8 stable set
-#include <engine/core/json_fields.hpp>     // P8 stable set
-#include <engine/input/action_map.hpp>     // stable per quat-3d sdk.md; quat-3d#189
-#include <engine/project/game_project.hpp> // P4
-#include <engine/scene/camera_rig.hpp>     // G15.1
-#include <engine/scene/component_json.hpp> // S2 / A2 scene codec
-#include <engine/scene/components.hpp>     // P8 stable set
-#include <engine/scene/scene.hpp>          // P8 stable set
-#include <engine/version.hpp>              // stable per quat-3d sdk.md; quat-3d#189
+#include <engine/core/error.hpp>               // P8 stable set
+#include <engine/core/json_fields.hpp>         // P8 stable set
+#include <engine/game/module.hpp>              // G17.1: Registrar, SystemDesc, Phase
+#include <engine/game/module_set.hpp>          // G17.1: loads modules in tests
+#include <engine/input/action_map.hpp>         // stable since v0.2.0 (quat-3d#189)
+#include <engine/project/game_project.hpp>     // P4
+#include <engine/scene/camera_rig.hpp>         // G15.1
+#include <engine/scene/component_json.hpp>     // S2 / A2 scene codec
+#include <engine/scene/component_registry.hpp> // G17.1: where modules register
+#include <engine/scene/components.hpp>         // P8 stable set
+#include <engine/scene/scene.hpp>              // P8 stable set
+#include <engine/version.hpp>                  // stable since v0.2.0 (quat-3d#189)
 
 #include <entt/entity/registry.hpp>
 #include <nlohmann/json.hpp>
 
 #include <expected>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,13 +47,25 @@ using ActionType = engine::input::ActionType;
 using TriggerKind = engine::input::TriggerKind;
 using GameProject = engine::project::GameProject;
 
+// G17.1 game modules (docs/game-modules.md in quat-3d v0.2.0).
+using Registrar = engine::game::Registrar;
+using SystemContext = engine::game::SystemContext;
+using Services = engine::game::Services;
+using Phase = engine::game::Phase;
+using SystemDesc = engine::game::SystemDesc;
+using SystemFn = engine::game::SystemFn;
+using RegisterFn = engine::game::RegisterFn;
+using ModuleEntry = engine::game::ModuleEntry;
+using ModuleSet = engine::game::ModuleSet;
+using ComponentRegistry = engine::scene::ComponentRegistry;
+
 inline constexpr int k_sdk_version_major = QUAT3D_VERSION_MAJOR;
 inline constexpr int k_sdk_version_minor = QUAT3D_VERSION_MINOR;
 
 // G5.1 (docs/input.md): the project action map the player merges over the
 // engine's default map.
 inline constexpr std::string_view k_action_map_path = "assets/input/actions.json";
-// P4: game.json format 1. G17.1 introduces format 2 (modules).
+// P4 / G17.1: game.json format 2 (modules, mcp, engine range).
 inline constexpr int k_game_project_format = engine::project::k_game_project_format;
 
 // Scene codec component names (component_json.hpp).
@@ -60,6 +75,29 @@ inline constexpr std::string_view k_component_terrain = "terrain";
 inline constexpr std::string_view k_component_grass = "grass";
 inline constexpr std::string_view k_component_world_clock = "world_clock";
 inline constexpr std::string_view k_component_dir_light = "dir_light";
+inline constexpr std::string_view k_component_weather = "weather";
+// R25.1: the season and its climate are scene components, reached through
+// the codec, the scene file and Lua `season` only. The SDK installs no
+// SeasonState / WorldClock header (quat-3d#173), so native season logic
+// (lamps at dusk, the season dial) waits for it; do not decode these
+// components by name as a substitute.
+inline constexpr std::string_view k_component_season = "season";
+inline constexpr std::string_view k_component_climate = "climate";
+
+[[nodiscard]] inline ComponentRegistry& component_registry() {
+    return engine::scene::component_registry();
+}
+
+[[nodiscard]] inline std::expected<ModuleSet, Error>
+load_modules(std::span<const ModuleEntry> modules, const std::filesystem::path& project_root) {
+    return ModuleSet::load(modules, component_registry(), {.project_root = project_root});
+}
+
+[[nodiscard]] inline std::expected<void, Error>
+check_required_modules(std::span<const std::string> required,
+                       std::span<const ModuleEntry> modules) {
+    return engine::game::check_required_modules(required, modules, true);
+}
 
 [[nodiscard]] inline Error make_error(std::string message) {
     return engine::core::make_error(std::move(message));

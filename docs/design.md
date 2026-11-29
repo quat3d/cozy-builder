@@ -3,7 +3,7 @@
 _Moved from quat-3d `docs/design/cozy-builder.md` (G16.0, revision 2) in
 G16.1. This file owns Part II (the game). Part I, the generic engine
 capabilities, stays in the engine repository:
-[quat-3d design, Part I](https://github.com/tomerab1/quat-3d/blob/master/docs/design/cozy-builder.md#part-i-engine-capabilities). References
+[quat-3d design, Part I](https://github.com/quat3d/quat-3d/blob/master/docs/design/cozy-builder.md#part-i-engine-capabilities). References
 to §4.x below point there._
 
 _Status: design proposal, 2026-11-28 (ROADMAP G16.0), revision 2. It feeds
@@ -59,7 +59,7 @@ Contents:
 
 Every published technique cited here is also in
 [`docs/reading.md`](reading.md) (game) and the engine's
-[`docs/reading/README.md`](https://github.com/tomerab1/quat-3d/blob/master/docs/reading/README.md), under "Procedural
+[`docs/reading/README.md`](https://github.com/quat3d/quat-3d/blob/master/docs/reading/README.md), under "Procedural
 building, curves & geometry", "Seasons, snow & ambient life" and
 "Cameras, tools & game architecture".
 
@@ -563,7 +563,7 @@ game method, so phases can ship before it.
 ## Part I: engine capabilities (in quat-3d)
 
 Part I lives in the engine repository and is maintained there:
-[§4.1–§4.14](https://github.com/tomerab1/quat-3d/blob/master/docs/design/cozy-builder.md#part-i-engine-capabilities). It covers input actions
+[§4.1–§4.14](https://github.com/quat3d/quat-3d/blob/master/docs/design/cozy-builder.md#part-i-engine-capabilities). It covers input actions
 (G5), the camera rig (G15.1), splines and curve networks (G18), runtime
 procedural geometry (R23), placement (R9.5), terrain editing (G19), decals
 (R24), the runtime UI subset (G6.1), save / load (G11.1), the command stack
@@ -583,7 +583,6 @@ cozy-builder/                     its own repository (§3.2)
   .github/workflows/              ci.yml now; release.yml, sdk-bump.yml later (§3.8)
   .mcp.json                       runs the SDK's quat-mcp (once the SDK ships it)
   CLAUDE.md, ROADMAP.md, docs/    the game's own process docs; this file is docs/design.md
-  src/main.cpp                    thin entry, used only until quat_add_game generates one
   src/cozy/                       C++ module (public engine headers only)
     register.cpp                  components, systems, build.* methods, Lua, chunks
     camera_feel.*                 the owner's camera numbers (engine-free)
@@ -1037,7 +1036,9 @@ implementations, variant sets and snow masks. The game supplies the
   so a player who loves autumn can stay there. `Climate`
   (`data/seasons/climate.json`) is a temperate, northern-European-style
   profile: snow is likely from the middle of winter, and there are spring
-  showers.
+  showers. Until G16.10 the meadow scene carries the climate inline (its
+  `climate` component), because native code cannot apply a data file to the
+  season before quat-3d#173 publishes `SeasonState`.
 - **Per-asset seasonal variants** (`data/seasons/assets.json`), keyed by
   prop or plant id:
 
@@ -1151,7 +1152,7 @@ times through R4 (#82) profiling zones.
 
 Engine-side tests (curves, geometry kernel, dynamic meshes, terrain edits,
 placement, camera rig, game modules, the SDK and seasons) are listed in the
-[engine design §8](https://github.com/tomerab1/quat-3d/blob/master/docs/design/cozy-builder.md#8-testing). This repository owns the game tests:
+[engine design §8](https://github.com/quat3d/quat-3d/blob/master/docs/design/cozy-builder.md#8-testing). This repository owns the game tests:
 
 **Game** (the `cozy-builder` repository's `tests/`, the `cozy_builder_tests`
 executable, CTest, run by its own CI against the pinned SDK; GPU-free except

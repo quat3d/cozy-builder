@@ -23,6 +23,10 @@ if(COZY_HAVE_ENGINE)
         sdk/meadow_project_test.cpp
         sdk/rig_feel_test.cpp)
     target_link_libraries(cozy_builder_tests PRIVATE cozy_sdk)
+    if(COZY_HAVE_GAME_MODULES)
+        target_sources(cozy_builder_tests PRIVATE sdk/module_test.cpp)
+        target_link_libraries(cozy_builder_tests PRIVATE cozy_builder_module)
+    endif()
     target_compile_definitions(cozy_builder_tests PRIVATE
         COZY_PROJECT_DIR="${PROJECT_SOURCE_DIR}")
     quat_copy_runtime_dlls(cozy_builder_tests)

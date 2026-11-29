@@ -15,11 +15,13 @@ TEST(MeadowProject, PassesTheEngineChecks) {
     EXPECT_TRUE(result.has_value()) << (result ? "" : result.error().message);
 }
 
-TEST(MeadowProject, GameJsonNamesThePackage) {
+TEST(MeadowProject, GameJsonIsFormat2AndNamesThePackage) {
     const auto project = sdk::load_game_project(k_project);
     ASSERT_TRUE(project.has_value()) << project.error().message;
     EXPECT_EQ(project->format, sdk::k_game_project_format);
     EXPECT_EQ(sdk::executable_slug(*project), "cozy-builder");
+    EXPECT_EQ(project->engine, ">=0.2,<0.3");
+    EXPECT_EQ(project->mcp, "mcp");
 }
 
 TEST(MeadowProject, SceneDecodesStrictly) {
