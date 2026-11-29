@@ -22,6 +22,7 @@ TEST(CameraFeel, OwnerNumbersMatchDesign) {
     EXPECT_FLOAT_EQ(feel.max_distance_m, 180.0F);
     EXPECT_FLOAT_EQ(feel.yaw_step_deg, 0.0F);
     EXPECT_FLOAT_EQ(feel.bounds_margin_m, 20.0F);
+    EXPECT_FLOAT_EQ(feel.meadow_half_extent_m, 100.0F);
 }
 
 // The default pitch is the value G15.1's camera rig eases to at the default
@@ -126,12 +127,18 @@ TEST(CameraFeel, RejectsBadYawStepAndMargin) {
     EXPECT_EQ(error_of(feel), CameraFeelError::bounds_margin);
 }
 
+TEST(CameraFeel, RejectsEmptyMeadow) {
+    CameraFeel feel = builder_camera_feel();
+    feel.meadow_half_extent_m = 0.0F;
+    EXPECT_EQ(error_of(feel), CameraFeelError::meadow_extent);
+}
+
 TEST(CameraFeel, EveryErrorIsDescribed) {
-    for (const auto error :
-         {CameraFeelError::non_finite, CameraFeelError::distance_range,
-          CameraFeelError::default_distance_out_of_range, CameraFeelError::pitch_not_downward,
-          CameraFeelError::pitch_order, CameraFeelError::default_pitch_out_of_range,
-          CameraFeelError::yaw_step, CameraFeelError::bounds_margin}) {
+    for (const auto error : {CameraFeelError::non_finite, CameraFeelError::distance_range,
+                             CameraFeelError::default_distance_out_of_range,
+                             CameraFeelError::pitch_not_downward, CameraFeelError::pitch_order,
+                             CameraFeelError::default_pitch_out_of_range, CameraFeelError::yaw_step,
+                             CameraFeelError::bounds_margin, CameraFeelError::meadow_extent}) {
         EXPECT_FALSE(describe(error).empty());
         EXPECT_NE(describe(error), "unknown camera feel error");
     }

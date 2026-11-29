@@ -1,5 +1,5 @@
-// Used only while the SDK lacks quat_add_game(), which generates the entry
-// point itself (quat-3d G17.1).
+// The native player's entry point (quat-3d G17.1). Built only when the SDK
+// has game modules; with v0.1.0 the game runs on the SDK's quat-player.
 
 #include "cozy/engine_player.hpp"
 #include "cozy/register.hpp"

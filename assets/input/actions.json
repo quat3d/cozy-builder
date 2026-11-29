@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "contexts": [
+    { "name": "camera", "active": true },
+    { "name": "mood", "active": true }
+  ],
+  "actions": [
+    { "name": "camera.pan", "type": "axis2d", "context": "camera",
+      "bindings": [
+        { "composite": "2d", "up": "key:w", "down": "key:s", "left": "key:a", "right": "key:d" },
+        { "composite": "2d", "up": "key:up", "down": "key:down", "left": "key:left", "right": "key:right" },
+        { "source": "gamepad:left_stick_xy", "modifiers": [{ "dead_zone": 0.15 }] },
+        { "source": "edge", "edge_px": 8 }
+      ] },
+    { "name": "camera.orbit", "type": "axis1d", "context": "camera",
+      "bindings": [
+        { "composite": "1d", "negative": "key:q", "positive": "key:e" },
+        { "source": "gamepad:right_x", "modifiers": [{ "dead_zone": 0.15 }] }
+      ] },
+    { "name": "camera.orbit_drag", "type": "axis1d", "context": "camera",
+      "bindings": [{ "source": "mouse:delta_x", "with": "mouse:right" }] },
+    { "name": "camera.zoom", "type": "axis1d", "context": "camera",
+      "bindings": ["mouse:wheel",
+                   { "composite": "1d", "negative": "key:minus", "positive": "key:equals" }] },
+    { "name": "camera.grab", "type": "button", "context": "camera",
+      "trigger": { "drag": 4 }, "bindings": ["mouse:middle"] },
+    { "name": "mood.time_later", "type": "button", "context": "mood", "bindings": ["key:period"] },
+    { "name": "mood.time_earlier", "type": "button", "context": "mood", "bindings": ["key:comma"] },
+    { "name": "mood.day_cycle", "type": "button", "context": "mood",
+      "trigger": "pressed", "bindings": ["key:t"] }
+  ]
+}
