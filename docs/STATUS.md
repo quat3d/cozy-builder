@@ -4,10 +4,18 @@ _Updated 2026-11-28 (G16.1 runs and packages, phase A)._
 
 ## In flight
 
-- **G16.1 phase A** (branch `g16.1/sdk-v0.1.0`, PR #4): quat-3d SDK v0.1.0
-  pinned; the meadow boots on the SDK's `quat-player` and packages with
-  `quat-pack`; CI builds, tests, packages and smoke-tests on Linux, Windows
-  and macOS, and captures Linux screenshots.
+- **G16.1 phase A: done** (branch `g16.1/sdk-v0.1.0`, PR #4, awaiting
+  review): quat-3d SDK v0.1.0 pinned; the meadow boots on the SDK's
+  `quat-player` and packages with `quat-pack`; CI builds, tests, packages
+  and smoke-tests on Linux, Windows and macOS (all green), and captures
+  Linux screenshots. Phase B waits for SDK v0.2.0.
+- Engine asks are filed in quat-3d: #172 (Windows SDK DLLs), #173 (public
+  WorldClock header), #174 (GPU-free scene decode); the native player is
+  #140 (G17.1).
+- Seen once: the macOS smoke test failed with `vkQueuePresentKHR failed
+  (-4)` (VK_ERROR_DEVICE_LOST on the runner's paravirtual GPU, inside the
+  SDK's player, after the scene loaded); its re-run passed. If it recurs,
+  report it to quat-3d.
 
 ## What runs (SDK v0.1.0)
 

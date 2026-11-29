@@ -39,7 +39,7 @@ G17.2 → R25.1 → R25.2/R25.3 → R24 → R23.3.
     script stub.
   - [ ] **G16.1 runs and packages** *(after the SDK)*, in two phases by
     what each SDK release contains:
-    - [ ] **Phase A, SDK v0.1.0** (P8, G5.1, G15.1, P4, R22.1): pin v0.1.0
+    - [x] **Phase A, SDK v0.1.0** *(PR #4)* (P8, G5.1, G15.1, P4, R22.1): pin v0.1.0
       in `engine.lock` with the archives' SHA-256s; the SDK-bump flow
       (`scripts/sdk-bump.sh`, `docs/sdk-bump.md`); `engine_api.hpp` spelled
       against the installed headers, G17.1 spellings built only when the SDK
