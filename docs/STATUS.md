@@ -1,101 +1,99 @@
 # Status
 
-_Updated 2026-11-28 (G16.1 runs and packages, phase A)._
+_Updated 2026-11-29 (G16.1 runs and packages, phase B on SDK v0.2.0)._
 
 ## In flight
 
-- **G16.1 phase A: done** (branch `g16.1/sdk-v0.1.0`, PR #4, awaiting
-  review): quat-3d SDK v0.1.0 pinned; the meadow boots on the SDK's
-  `quat-player` and packages with `quat-pack`; CI builds, tests, packages
-  and smoke-tests on Linux, Windows and macOS (all green), and captures
-  Linux screenshots. Phase B waits for SDK v0.2.0.
-- Engine asks are filed in quat-3d: #172 (Windows SDK DLLs), #173 (public
-  WorldClock header), #174 (GPU-free scene decode); the native player is
-  #140 (G17.1).
-- **Filed in quat-3d after the owner's review of PR #4:**
-  - quat-3d#191: player device loss at present on the MoltenVK paravirtual
-    GPU is fatal with no diagnostics. The SDK's `quat-player-shipping` hit
-    `[fatal] vkQueuePresentKHR failed (-4)` (`VK_ERROR_DEVICE_LOST`) on its
-    first present in the SDK's package smoke test on `macos-15`, after the
-    scene loaded ([job 141159774130](https://github.com/tomerab1/cozy-builder/actions/runs/46203152517/job/141159774130),
-    artifact `smoke-macos-arm64`); the re-run passed. CI keeps no retry.
-  - quat-3d#189: list `engine/input/*` and `engine/version.hpp` in the SDK's
-    stable header set. `scripts/sdk-headers.allow` and `engine_api.hpp` cite
-    it at those headers.
-  - quat-3d#194: the SDK Linux player logs "libunwind:
-    __unw_add_dynamic_fde: bad fde: FDE is really a CIE" dozens of times per
-    run (the SDK's libc++ / libunwind build and the unwind tables it
-    registers). `scripts/screenshots.sh` filters it from its own logs only.
+- **G16.1 phase B** (branch `g16.1/sdk-v0.2.0`): quat-3d SDK v0.2.0
+  pinned; the game is a native module in its own `cozy-builder` player; the
+  meadow has a season and climate. Phase A (v0.1.0, PR #4) is merged.
+- The quat-3d repository moved to `quat3d/quat-3d`; `engine.lock`, the SDK
+  scripts and the docs use the new path.
+- Next after phase B: G16.2 walls (splines G18 and the geometry kernel R23
+  are in v0.2.0), when the orchestrator starts it.
 
-- CI publishes the Linux screenshots to the `ci-screenshots` branch
-  (`runs/<pr-N or branch>/<sha>/<scene>.png`, `index.md`), for reviewers
-  who cannot download Actions artifacts.
+## What runs (SDK v0.2.0)
 
-## What runs (SDK v0.1.0)
-
-- `engine.lock` pins v0.1.0. `scripts/sdk-fetch.sh` downloads, verifies and
-  unpacks it; CI checks the pins against the release's asset digests
-  (`scripts/sdk-bump.sh --verify`).
-- `src/cozy/engine_api.hpp` is spelled against the installed v0.1.0 headers:
-  `CameraRig` / `CameraRigInput` / `RigBounds` (G15.1), `parse_action_map`
-  (G5.1), `load_game_project` (P4), the scene codec. `cozy_sdk` checks the
-  project's data through those parsers; the SDK tests run it.
-- The meadow (`assets/scenes/meadow.json`): a 512 m terrain tile, GPU grass,
-  mild weather, and a WorldClock (50° N, May, a 12-minute day with
-  `fixed_day`) driving the sun. The camera is the G15.1 rig with the owner's
-  numbers (−40° at 6 m to −65° at 180 m on log distance, about −54° at
-  40 m; bounds ±100 m plus a 20 m margin), driven by
-  `assets/input/actions.json`. `assets/scripts/cozy/mood.lua` scrubs the time
-  of day (`,` / `.`) and pauses the day cycle (`T`).
-- Verified locally on Linux (Mesa lavapipe under Xvfb): the player loads the
-  scene and the action map, generates the terrain and renders it;
-  `quat-pack` packages it and the SDK's smoke test passes on the package;
-  the screenshots at noon and dusk pass their checks, and night is dark (no
-  night sky until R22.2).
+- `engine.lock` pins v0.2.0. This session could not reach the GitHub API
+  for the release's asset digests, so it hashed the downloaded archives into
+  `engine.lock`; CI's `scripts/sdk-bump.sh --verify` checks them against the
+  published digests.
+- **Game module and players (G17.1).** `cozy_builder_module`
+  (`src/cozy/register.cpp`) registers `cozy.camera.ensure_builder_rig` in
+  the `input` phase; `quat_add_game(... MODULES)` builds `cozy-builder`,
+  `cozy-builder-shipping` and `cozy-builder-editor` with generated entry
+  points (no `main.cpp`). The G17.1 spellings moved from
+  `engine_modules.hpp` to `engine_api.hpp`; the tests load the module with
+  `ModuleSet::load` and run its phase. The engine steps camera rigs before
+  the module phases, so a rig the system adds drives the view from the next
+  frame.
+- **`game.json` format 2**: `modules: ["cozy_builder"]`, `mcp: "mcp"`
+  (`mcp/README.md`; the first game tools come with G16.2), `engine:
+  ">=0.2,<0.3"`. `find_package(quat3d 0.2)` follows from `engine.lock`.
+- **Seasons (R25.1).** The meadow's `Season` entity: `independent` mode
+  with `drive_clock_date`, a 40-minute year (`phase_rate` 1/2400), starting
+  mid-May (year phase 0.153), seeded weather (`weather_auto`), and the
+  temperate climate of design §5.16 inline as its `climate` component.
+  `mood.lua` holds the season (`H`, manual mode) and steps to the next one
+  (`N`) through Lua `season`. The clock's `fixed_day` is off: the season
+  owns the date.
+- **v0.2.0 breaking changes**: the meadow has no point lights or emissive
+  materials, so the photometric units change nothing in its data;
+  `dir_light.intensity` and `sun_intensity` keep their values. The game
+  owns its camera (#180); `QUAT_FREE_CAMERA=1` gives a debug view. No game
+  shaders, so Slang 2025.12 changes nothing here.
+- **Verified locally** on Linux (clang 18 + libc++, Mesa lavapipe under
+  Xvfb): warning-free build, 29/29 tests, `quat-pack` with the game's
+  player, the SDK's package smoke test (`[game] native modules:
+  cozy_builder`, start scene, action map, screenshot), and the screenshots:
+  noon 0.536, dusk 0.465, night 0.047 mean luma, in order.
 
 ## Blockers and engine asks
 
-- **G17.1 (game modules) is not in v0.1.0.** v0.1.0's `quat_add_game()`
-  builds an executable from the game's own `main()`, but the SDK installs no
-  runtime entry point that a native `main()` can call to open the window and
-  boot a scene (`load_scene` needs the renderer's GPU allocator, which is
-  not installed). So the native module (`register.cpp`), `main.cpp` and the
-  `cozy-builder` player wait for G17.1; CMake builds them only when the SDK
-  defines `quat_add_game_module()`. Phase A runs on `quat-player`.
-- **Engine ask: `WorldClock` public header.** v0.1.0 installs no
-  `engine/scene/world_clock.hpp`: the clock is reachable only through the
-  scene codec (`world_clock` JSON), Lua `time.*` and remote `time.*`. Native
-  game systems (lamps at dusk, design §5.9, reading the sun elevation) need
-  the component and the derived sky state in the stable header set.
-- **Engine ask: scene loading without a GPU.** Decoding a scene file into a
-  `Scene` for data checks or headless tests means re-implementing the file's
-  entity walk (`src/cozy/data_check.cpp`), because `load_scene` needs
-  `rhi::GpuAllocator`. A device-free `load_scene` (meshes unresolved) or a
-  public `decode_scene_entities` would remove that duplication.
-- **Engine ask: complete Windows SDK `bin/`.** v0.1.0's Windows SDK ships
-  `GameNetworkingSockets.dll`, `ktx.dll` and `ktx_read.dll` in `bin/` without
-  what they import (`libcrypto-3-x64.dll`, `zstd.dll`, only in `deps/bin/`).
-  `quat-pack --player <sdk>/bin/quat-player.exe` copies the DLLs next to the
-  player, so its packages miss those two and the SDK's own smoke test
-  rejects them. CI stages the player with its full import closure
-  (`scripts/stage-player.sh`) until the SDK's `bin/` is complete.
-- R25.1 (SeasonState) is not in v0.1.0: the meadow has no seasons yet.
+- **quat-3d#173: public `WorldClock` / `SeasonState` header.** Still not in
+  v0.2.0 (in progress). Native season logic (lamps at dusk, the season dial,
+  applying `data/seasons/climate.json`) waits for it; `engine_api.hpp` and
+  `engine_modules.hpp` cite it. Until then the season is scene data and Lua.
+- **New engine ask: star catalogue in the SDK.** The v0.2.0 SDK installs no
+  `assets/sky/bright_stars.qsc`, and neither `quat_add_game()` nor
+  `quat-pack` stages it, so an SDK-built player logs `no star field: star
+  catalogue: cannot open …/assets/sky/bright_stars.qsc` and the night sky has
+  no stars. The catalogue is engine data and is not copied here.
+- **New engine ask: `quat-pack` ships the `mcp` folder.** `game.json`'s
+  `mcp` must exist on disk when the project loads, but `quat-pack` does not
+  stage it, so a packaged format-2 game with `mcp` fails at boot (`game.json:
+  mcp: no such file or directory`). Worked around in data: `game.json` lists
+  `mcp` in `content`.
+- **quat-3d#211: exposure at low sun** (fix in flight as #214). Dusk renders
+  at nearly noon brightness. `scripts/screenshots.sh` widens the dusk band
+  to 0.55 and adds a noon > dusk > night order check; restore the 0.30
+  ceiling when a pinned SDK has #214.
+- **quat-3d#172 (Windows SDK `bin/` DLLs)**: still open in v0.2.0.
+  `scripts/stage-player.sh` stages the game's player with its full DLL
+  closure. `quat_add_game()` already copies every `deps/bin` DLL next to the
+  player, so the script mostly checks the closure now.
+- **quat-3d#194 (libunwind log spam)**: still open in v0.2.0;
+  `scripts/screenshots.sh` filters it from its own logs only.
+- quat-3d#191 (macOS device loss at first present) is listed as known in
+  v0.2.0; CI keeps no retry.
+- quat-3d#189 landed: `engine/input/*` and `engine/version.hpp` are in the
+  SDK's stable set (`scripts/sdk-headers.allow`).
+- quat-3d#174 (GPU-free scene decode) is open: `data_check.cpp` still walks
+  the scene file itself.
 - **Asset hosts.** `kenney.nl`, `quaternius.com` and `opengameart.org` are
-  outside this session's network allowlist: the Quaternius and Kenney kits
-  stay `TBD`, and the nature kit's seasonal inventory waits for its archive.
-  The Poly Haven textures are pinned.
+  still outside this session's network allowlist: the kit pins are now their
+  own ROADMAP item.
 
 ## Open questions for the owner
 
-- `game.json` is format 1 for v0.1.0 (`id` `io.github.tomerab1.cozy-builder`,
-  which names the package `cozy-builder`). Confirm the reverse-DNS id.
-- The night frame is near-black until R22.2 draws the night sky and G16.5
-  adds lamps; the screenshots check that it is dark rather than lit.
+- `game.json` id `io.github.tomerab1.cozy-builder` (the package name is
+  `cozy-builder`). Confirm the reverse-DNS id.
+- The climate numbers are a stylised central-European lowland year (design
+  §5.16); tune them with G16.10's four-season screenshots.
 
 ## Next
 
-1. Phase B on SDK v0.2.0 (G17.1, R25.1): bump with `scripts/sdk-bump.sh`,
-   build the native module and player, `game.json` format 2, SeasonState.
-2. Pin the Quaternius and Kenney kits from a session that can reach their
+1. Land phase B (CI on Linux, Windows and macOS, screenshots).
+2. G16.2 walls, once the orchestrator starts it.
+3. Pin the Quaternius and Kenney kits from a session that can reach their
    hosts; the nature kit's seasonal inventory.
-3. G16.2 walls, once G18 splines and R23 geometry are in a released SDK.
