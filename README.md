@@ -1,7 +1,7 @@
 # Cozy Builder
 
 A cozy town builder in a medieval, fairy-tale meadow, built on the
-[quat-3d](https://github.com/tomerab1/quat-3d) engine.
+[quat-3d](https://github.com/quat3d/quat-3d) engine.
 
 You tend a small meadow and something lovely grows there. Drag once and a
 stone wall with a crenellated top follows the hill. Draw a quick loop and it
@@ -35,7 +35,7 @@ The full design is in [`docs/design.md`](docs/design.md), and the plan is in
 
 ## Status
 
-**Pre-alpha: G16.1 phase A, on quat-3d SDK v0.1.0** (pinned in
+**Pre-alpha: G16.1 phase B, on quat-3d SDK v0.2.0** (pinned in
 [`engine.lock`](engine.lock)). The fixed meadow boots and packages:
 
 - terrain, GPU grass, weather, and a WorldClock running a 12-minute day,
@@ -43,11 +43,12 @@ The full design is in [`docs/design.md`](docs/design.md), and the plan is in
   §5.12) and driven by the action map in `assets/input/actions.json`
   (WASD / arrows / edge pan, Q/E or right-drag orbit, wheel zoom to cursor,
   middle-drag grab; `,` and `.` scrub the time of day, `T` pauses the day);
-- it runs on the SDK's `quat-player` as a data-plus-Lua game, and
-  `quat-pack` packages it for Linux, Windows and macOS (CI smoke-tests every
-  package);
-- the native game module and player need quat-3d G17.1, which is not in
-  v0.1.0. They are built automatically once the pinned SDK has it.
+- the year turns: a season (40-minute year, design §5.16) with a temperate
+  climate drives the clock's date and the weather; `H` holds the season and
+  `N` steps to the next one;
+- the game is a native module (`cozy_builder`) in its own player,
+  `cozy-builder`, built by the SDK's `quat_add_game()`; `quat-pack`
+  packages it for Linux, Windows and macOS (CI smoke-tests every package).
 
 See [`docs/STATUS.md`](docs/STATUS.md) for what is in flight.
 
@@ -69,28 +70,38 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-GoogleTest comes from the SDK's `deps/`. The tests include checks of
-`game.json`, the action map and the meadow scene through the engine's own
-strict parsers.
+This builds the game module and three players in `build/src/`:
+`cozy-builder`, `cozy-builder-shipping` (no remote control) and
+`cozy-builder-editor` (the engine editor with the game's module). GoogleTest
+comes from the SDK's `deps/`. The tests load the module the way the player
+does and check `game.json`, the action map and the meadow scene through the
+engine's own strict parsers.
 
-**Run the game** on the SDK's player, from the project folder:
+**Run the game** (a development build opens this project):
 
 ```sh
-QUAT_GAME="$PWD" "$sdk/bin/quat-player"
+build/src/cozy-builder
 ```
+
+The game owns its camera; `QUAT_FREE_CAMERA=1` adds the engine's free-fly
+debug view.
 
 **Package it** for the host OS, and smoke-test the package headless:
 
 ```sh
-"$sdk/bin/quat-pack" . --player "$sdk/bin/quat-player" --out dist
+cmake -B build -DQUAT_GAME_PACKAGE_BUILD=ON && cmake --build build   # bake no build path
+"$sdk/bin/quat-pack" . --player build/src/cozy-builder --out dist
 bash "$sdk/share/quat3d/scripts/smoke-test-package.sh" dist/cozy-builder-0.0.1-linux-x64.tar.gz \
-  /tmp/smoke --exe cozy-builder --expect "[game] start scene loaded"
+  /tmp/smoke --exe cozy-builder --expect "[game] native modules: cozy_builder"
 ```
 
+`quat-pack` ships `cozy-builder-shipping`. With `QUAT_GAME_PACKAGE_BUILD`
+the development player needs `QUAT_GAME="$PWD"` to find the project.
+
 **Screenshots** (Linux, Xvfb + Mesa lavapipe; noon, dusk and night):
-`scripts/screenshots.sh "$sdk/bin/quat-player" screenshots`. CI publishes
+`scripts/screenshots.sh build/src/cozy-builder screenshots`. CI publishes
 each run's captures to the
-[`ci-screenshots`](https://github.com/tomerab1/cozy-builder/blob/ci-screenshots/index.md)
+[`ci-screenshots`](https://github.com/quat3d/cozy-builder/blob/ci-screenshots/index.md)
 branch (`runs/<pr-N or branch>/<sha>/<scene>.png`).
 
 **Engine-free build** (no SDK; `cozy_core` and its tests only):

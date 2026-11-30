@@ -1,39 +1,48 @@
 #!/usr/bin/env bash
-# Windows only: stages the SDK's quat-player executables with every DLL they
-# import, transitively, from the SDK's bin/ and deps/bin/, so quat-pack (which
-# ships the DLLs next to --player) builds a complete package. Prints the
-# staged quat-player.exe path.
+# Windows only: stages a game player (cozy-builder.exe, from quat_add_game)
+# and its "-shipping" sibling with every DLL they import, transitively, from
+# the player's own directory and the SDK's bin/ and deps/bin/, so quat-pack
+# (which ships the DLLs next to --player) builds a complete package. Prints
+# the staged player's path.
 #
-# Works around quat-3d v0.1.0's SDK layout: bin/ carries GameNetworkingSockets
-# and ktx DLLs but not libcrypto-3-x64.dll and zstd.dll, which they import
-# (deps/bin/ has them). Remove once the SDK's bin/ is complete (engine ask in
-# docs/STATUS.md).
+# Works around quat-3d#172: the SDK's bin/ carries GameNetworkingSockets and
+# ktx DLLs without libcrypto-3-x64.dll and zstd.dll, which they import (only
+# deps/bin/ has them). A player that quat_add_game() builds gets every
+# deps/bin DLL copied next to it, so this mostly checks the closure; it fills
+# any gap from the SDK. Remove once #172 ships in a pinned SDK.
 #
-#   scripts/stage-player.sh <sdk> <dest>    (Git Bash, inside an MSVC environment)
+#   scripts/stage-player.sh <sdk> <player.exe> <dest>   (Git Bash, MSVC environment)
 set -euo pipefail
-sdk="${1:?usage: stage-player.sh <sdk> <dest>}"
-dest="${2:?usage: stage-player.sh <sdk> <dest>}"
+sdk="${1:?usage: stage-player.sh <sdk> <player.exe> <dest>}"
+player="${2:?usage: stage-player.sh <sdk> <player.exe> <dest>}"
+dest="${3:?usage: stage-player.sh <sdk> <player.exe> <dest>}"
 command -v dumpbin >/dev/null || { echo "error: dumpbin not found (MSVC environment)" >&2; exit 2; }
+[ -f "$player" ] || { echo "error: $player not found" >&2; exit 2; }
+from="$(dirname "$player")"
+name="$(basename "$player" .exe)"
 mkdir -p "$dest"
-cp "$sdk"/bin/quat-player.exe "$sdk"/bin/quat-player-shipping.exe "$dest/"
-cp "$sdk"/bin/*.dll "$dest/"
+cp "$player" "$dest/"
+[ -f "$from/$name-shipping.exe" ] && cp "$from/$name-shipping.exe" "$dest/"
 
 imports() {
   (cd "$(dirname "$1")" && dumpbin //nologo //dependents "$(basename "$1")") | tr -d '\r' |
     awk 'NF == 1 && /\.[Dd][Ll][Ll]$/ { print $1 }'
 }
 
-queue=("$dest"/*.exe "$dest"/*.dll)
+queue=("$dest"/*.exe)
 while [ ${#queue[@]} -gt 0 ]; do
   bin="${queue[0]}"
   queue=("${queue[@]:1}")
   while read -r dll; do
     [ -f "$dest/$dll" ] && continue
-    if [ -f "$sdk/deps/bin/$dll" ]; then
-      cp "$sdk/deps/bin/$dll" "$dest/"
-      echo "staged $dll (imported by $(basename "$bin"))" >&2
-      queue+=("$dest/$dll")
-    fi
+    for dir in "$from" "$sdk/bin" "$sdk/deps/bin"; do
+      if [ -f "$dir/$dll" ]; then
+        cp "$dir/$dll" "$dest/"
+        [ "$dir" = "$from" ] || echo "staged $dll from $dir (imported by $(basename "$bin"))" >&2
+        queue+=("$dest/$dll")
+        break
+      fi
+    done
   done < <(imports "$bin")
 done
-printf '%s\n' "$dest/quat-player.exe"
+printf '%s\n' "$dest/$name.exe"

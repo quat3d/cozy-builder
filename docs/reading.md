@@ -4,7 +4,7 @@ Published techniques the game uses or plans to use, grouped by area. Code
 that implements one cites it in a short comment and lists it here in the
 same PR. Engine-side techniques (splines, straight skeleton, springs,
 seasons rendering) are in quat-3d's
-[`docs/reading/README.md`](https://github.com/tomerab1/quat-3d/blob/master/docs/reading/README.md).
+[`docs/reading/README.md`](https://github.com/quat3d/quat-3d/blob/master/docs/reading/README.md).
 
 ## Procedural building
 

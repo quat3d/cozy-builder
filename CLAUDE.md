@@ -33,9 +33,8 @@ installed SDK (ROADMAP P8 in quat-3d):
   quat-3d; never edit them here.
 - Only `src/cozy/engine_*.hpp` include engine headers, and only those in the
   stable-set allowlist `scripts/sdk-headers.allow`. Code that calls an SDK API not yet
-  released goes through [`src/cozy/engine_modules.hpp`](src/cozy/engine_modules.hpp)
-  (G17.1) or `engine_player.hpp` (the player entry point), which name the engine item
-  each spelling depends on; released API is aliased in
+  released goes through [`src/cozy/engine_modules.hpp`](src/cozy/engine_modules.hpp),
+  which names the engine item each spelling depends on; released API is aliased in
   [`src/cozy/engine_api.hpp`](src/cozy/engine_api.hpp). For unreleased items that
   covers member names, enumerators and signatures, not just type names: game code uses
   only the aliases, game-side PODs and adapters there. When the item ships, move its
@@ -70,7 +69,8 @@ installed SDK (ROADMAP P8 in quat-3d):
   returning a status or resource. Implementation-private functions in anonymous
   namespaces.
 - **Files stay small**: aim for under ~600 lines per file; past ~1000 lines a file must
-  be split by responsibility. `src/main.cpp` stays thin (entry and hand-off only).
+  be split by responsibility. There is no hand-written `main()`: `quat_add_game()`
+  generates the players' entry points around the game module.
 - Build warning-free (`-Wall -Wextra -Wshadow -Wpedantic`, `/W4`); CI turns warnings
   into errors.
 - Formatting: `.clang-format` (clang-format 18). quat-3d has no `.clang-format` yet; this

@@ -33,9 +33,10 @@ engine/remote/rpc_server.hpp
 engine/project/game_project.hpp
 engine/script/module_bind.hpp
 #
-# Exceptions: not in the §3.4 table, but listed as "Stable API" in quat-3d
-# v0.1.0's docs/sdk.md ("What is stable"). quat-3d#189 adds them to the
-# stable header set; move them up into the §3.4 list once it lands.
+# Stable since quat-3d v0.2.0's docs/sdk.md ("What is stable"), not in the
+# §3.4 table: the input action maps and the version header (quat-3d#189),
+# and the component registry game modules register into (G17.1).
+engine/scene/component_registry.hpp
 engine/input/action_map.hpp
 engine/input/actions.hpp
 engine/input/device_state.hpp

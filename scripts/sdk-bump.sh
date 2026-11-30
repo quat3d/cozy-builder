@@ -16,7 +16,7 @@
 # the release JSON from a file instead (offline runs, the script's tests).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-repo=tomerab1/quat-3d
+repo=quat3d/quat-3d
 oses=(linux-x64 windows-x64 macos-arm64)
 
 usage() { sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }

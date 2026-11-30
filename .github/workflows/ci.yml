@@ -36,10 +36,12 @@ jobs:
       # entries are listed and skipped).
       - name: Fetch pinned assets
         run: scripts/fetch-assets.sh && cat assets/third_party/LICENSES.md
-      # game.json is format 1 until the SDK has G17.1 (format 2, modules);
-      # the SDK's own parser checks it fully in the sdk job's tests.
+      # game.json format 2 (G17.1); the SDK's own parser checks it fully in
+      # the sdk job's tests.
       - name: game.json
-        run: jq -e '.format == 1 and .start_scene == "assets/scenes/meadow.json"' game.json
+        run: >-
+          jq -e '.format == 2 and .start_scene == "assets/scenes/meadow.json"
+          and .modules == ["cozy_builder"] and .mcp == "mcp"' game.json
       # The pinned SHA-256s must be the release's published asset digests.
       - name: engine.lock matches the release
         env:
@@ -164,16 +166,18 @@ jobs:
           [ -n "$CC" ] || unset CC CXX
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -UQUAT3D_SOURCE_DIR \
             -DCMAKE_TOOLCHAIN_FILE="$SDK/lib/cmake/quat3d/quat3d-toolchain.cmake" \
-            -DCOZY_REQUIRE_ENGINE=ON -DCOZY_WARNINGS_AS_ERRORS=ON
+            -DCOZY_REQUIRE_ENGINE=ON -DCOZY_WARNINGS_AS_ERRORS=ON \
+            -DQUAT_GAME_PACKAGE_BUILD=ON
       - name: Build
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-      # The data-plus-Lua game on the SDK's player (G17.1's native player is
-      # not in v0.1.0), packaged by the SDK's quat-pack. CI packages with the
-      # commit as the build id. Windows stages the player with the DLLs the
-      # v0.1.0 SDK's bin/ lacks (scripts/stage-player.sh).
+      # The game's own player (quat_add_game, G17.1; built with
+      # QUAT_GAME_PACKAGE_BUILD so it bakes no build path), packaged by the
+      # SDK's quat-pack, which ships its cozy-builder-shipping sibling. CI
+      # packages with the commit as the build id. Windows stages the player
+      # with its full DLL closure (scripts/stage-player.sh, quat-3d#172).
       - name: Package (quat-pack)
         id: package
         env:
@@ -182,10 +186,10 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             pack="$SDK/bin/quat-pack.exe"
-            player="$(scripts/stage-player.sh "$SDK" "$RUNNER_TEMP/player")"
+            player="$(scripts/stage-player.sh "$SDK" build/src/cozy-builder.exe "$RUNNER_TEMP/player")"
           else
             pack="$SDK/bin/quat-pack"
-            player="$SDK/bin/quat-player"
+            player=build/src/cozy-builder
           fi
           "$pack" . --player "$player" --out dist \
             --build-id "dev.${HEAD_SHA::7}" | tee pack.log
@@ -194,8 +198,8 @@ jobs:
           echo "archive=dist/$(basename "$archive")" >> "$GITHUB_OUTPUT"
 
       # The SDK's release smoke test: unpack under a non-ASCII path, launch
-      # headless for 30 frames, require the start scene, the action map and
-      # a screenshot.
+      # headless for 30 frames, require the native module, the start scene,
+      # the action map and a screenshot.
       - name: Smoke test the package
         timeout-minutes: 20
         env:
@@ -203,12 +207,13 @@ jobs:
         run: |
           bash "$SDK/share/quat3d/scripts/smoke-test-package.sh" "$ARCHIVE" \
             "$RUNNER_TEMP/smoke dir ü 画" --exe cozy-builder \
+            --expect "[game] native modules: cozy_builder" \
             --expect "[game] start scene loaded" --expect "[input] action map"
 
       - name: Screenshots (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 20
-        run: scripts/screenshots.sh "$SDK/bin/quat-player" screenshots
+        run: scripts/screenshots.sh build/src/cozy-builder screenshots
 
       - name: Upload screenshots
         if: always() && runner.os == 'Linux'

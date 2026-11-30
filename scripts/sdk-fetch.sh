@@ -50,7 +50,7 @@ if [ -n "$from" ]; then
 else
   curl --fail --location --proto '=https' --tlsv1.2 --retry 4 --retry-all-errors \
     --silent --show-error -o "$tmp/$archive_name" \
-    "https://github.com/tomerab1/quat-3d/releases/download/v${version}/${archive_name}"
+    "https://github.com/quat3d/quat-3d/releases/download/v${version}/${archive_name}"
 fi
 actual="$(sha256_of "$tmp/$archive_name")"
 if [ "$actual" != "$sha" ]; then

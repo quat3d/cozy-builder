@@ -14,9 +14,12 @@ API spellings it changes, and nothing else.
    ```
 
    This downloads the three archives of release `v0.2.0` from
-   `github.com/tomerab1/quat-3d/releases`, hashes them, and requires each hash
+   `github.com/quat3d/quat-3d/releases`, hashes them, and requires each hash
    to equal the asset `digest` that GitHub publishes for the release. It then
-   rewrites `engine.lock`. Nothing from the archives runs. `--diff` writes the
+   rewrites `engine.lock`. Nothing from the archives runs. A session that
+   cannot reach the GitHub API can hash the downloaded archives into
+   `engine.lock` by hand; CI's `scripts/sdk-bump.sh --verify` then makes the
+   digest check before anything merges. `--diff` writes the
    unified diff of the installed engine headers (`include/engine/`) from the
    old pin to the new one, and says whether the SDK now defines
    `quat_add_game_module()` (G17.1). Set `GITHUB_TOKEN` to avoid the
@@ -24,9 +27,8 @@ API spellings it changes, and nothing else.
 
 2. **Fix the spellings.** Every engine name the game uses is in
    [`src/cozy/engine_api.hpp`](../src/cozy/engine_api.hpp) (released API) or
-   [`src/cozy/engine_modules.hpp`](../src/cozy/engine_modules.hpp) and
-   [`src/cozy/engine_player.hpp`](../src/cozy/engine_player.hpp) (items not
-   released yet, each line naming its engine item). Walk the header diff and
+   [`src/cozy/engine_modules.hpp`](../src/cozy/engine_modules.hpp) (items
+   not released yet, each line naming its engine item). Walk the header diff and
    the engine's `CHANGELOG.md` "Breaking" notes, and fix the spellings there.
    When an item ships, move its spellings from `engine_modules.hpp` into
    `engine_api.hpp` and drop its "not final" comment. Game code outside those
