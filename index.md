@@ -3,6 +3,18 @@
 Renders of the meadow from cozy-builder CI (scripts/screenshots.sh), newest first.
 Raw files: `https://raw.githubusercontent.com/quat3d/cozy-builder/ci-screenshots/runs/<key>/<sha>/<scene>.png`.
 
+## main/16159682f0e9fcf57c542d7822a4f525b4d3a00d
+
+| scene | status | luma | caption |
+|---|---|---|---|
+| [noon](runs/main/16159682f0e9fcf57c542d7822a4f525b4d3a00d/noon.png) | ok | 0.5360 | Meadow at midday, builder camera at 40 m (pitch about -54 deg) |
+| [dusk](runs/main/16159682f0e9fcf57c542d7822a4f525b4d3a00d/dusk.png) | ok | 0.4647 | Meadow at dusk (sun about 1 deg up); exposure lifts it toward noon (quat-3d#211) |
+| [night](runs/main/16159682f0e9fcf57c542d7822a4f525b4d3a00d/night.png) | ok | 0.0466 | Meadow at night: moonlit, no stars (quat-3d#260) or lamps (G16.5) yet |
+
+![dusk](runs/main/16159682f0e9fcf57c542d7822a4f525b4d3a00d/dusk.png)
+![night](runs/main/16159682f0e9fcf57c542d7822a4f525b4d3a00d/night.png)
+![noon](runs/main/16159682f0e9fcf57c542d7822a4f525b4d3a00d/noon.png)
+
 ## pr-6/e56268dc889e5cabb5408936db9ffc6efbf6462e
 
 | scene | status | luma | caption |

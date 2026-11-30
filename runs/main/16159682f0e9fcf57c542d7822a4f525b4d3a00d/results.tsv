@@ -1,0 +1,4 @@
+name	status	luma	caption
+noon	ok	0.5360	Meadow at midday, builder camera at 40 m (pitch about -54 deg)
+dusk	ok	0.4647	Meadow at dusk (sun about 1 deg up); exposure lifts it toward noon (quat-3d#211)
+night	ok	0.0466	Meadow at night: moonlit, no stars (quat-3d#260) or lamps (G16.5) yet
